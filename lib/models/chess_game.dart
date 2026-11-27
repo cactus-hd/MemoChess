@@ -39,6 +39,7 @@ class ChessGame {
   final String event;
   final String timeControl;
   final String initialFen;
+
   /// Position FENs. The list always has moves.length + 1 elements.
   final List<String> positions;
   final List<ChessMove> moves;
@@ -48,25 +49,49 @@ class ChessGame {
   int get fullMoveCount => (moves.length + 1) ~/ 2;
 
   int? get initialTimeSeconds {
-    final match = RegExp(r'^(\d+)').firstMatch(timeControl.trim());
+    final control = timeControl.trim().split(':').first;
+    final period =
+        control.contains('/')
+            ? control.substring(control.lastIndexOf('/') + 1)
+            : control;
+    final match = RegExp(r'^(\d+)(?:\+\d+)?$').firstMatch(period);
     final seconds = int.tryParse(match?.group(1) ?? '');
-    return seconds != null && seconds > 0 ? seconds : null;
+    return seconds != null && seconds >= 0 ? seconds : null;
+  }
+
+  int? get estimatedGameSeconds {
+    final control = timeControl.trim().split(':').first;
+    final period =
+        control.contains('/')
+            ? control.substring(control.lastIndexOf('/') + 1)
+            : control;
+    final match = RegExp(r'^(\d+)(?:\+(\d+))?$').firstMatch(period);
+    if (match == null) return null;
+
+    final baseSeconds = int.tryParse(match.group(1)!);
+    final incrementSeconds = int.tryParse(match.group(2) ?? '0');
+    if (baseSeconds == null || incrementSeconds == null) return null;
+
+    // Use a standard 40-move estimate so increment controls classify reliably.
+    final estimatedSeconds = baseSeconds + (incrementSeconds * 40);
+    return estimatedSeconds > 0 ? estimatedSeconds : null;
   }
 
   String? get gameMode {
-    final seconds = initialTimeSeconds;
+    final seconds = estimatedGameSeconds;
     if (seconds == null) return null;
-    if (seconds <= 120) return 'bullet';
+    if (seconds < 180) return 'bullet';
     if (seconds < 600) return 'blitz';
     return 'rapid';
   }
 
   String? get gameModeLabel => switch (gameMode) {
-        'bullet' => 'Bullet',
-        'blitz' => 'Blitz',
-        'rapid' => 'Rapid',
-        _ => null,
-      };
+    'bullet' => 'Bullet',
+    'blitz' => 'Blitz',
+    'rapid' => 'Rapid',
+    _ => null,
+  };
 
-  String? get gameModeAsset => gameMode == null ? null : 'assets/game_modes/$gameMode.png';
+  String? get gameModeAsset =>
+      gameMode == null ? null : 'assets/game_modes/$gameMode.png';
 }

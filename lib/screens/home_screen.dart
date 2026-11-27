@@ -25,7 +25,7 @@ class _HomeScreenState extends State<HomeScreen> {
   late Coach _coach = widget.coach;
   final TextEditingController _pgnController = TextEditingController();
   bool _isOpening = false;
-  int _moveTimeMs = 180;
+  int _moveTimeMs = 300;
   int _multiPv = 1;
 
   static const _samplePgn = '''[Event "ChessMemo Demo"]
@@ -201,9 +201,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       _analysisPreset('Quick', '120 ms', 120),
                       const SizedBox(width: 8),
-                      _analysisPreset('Balanced', '180 ms', 180),
+                      _analysisPreset('Balanced', '300 ms', 300),
                       const SizedBox(width: 8),
-                      _analysisPreset('Deep', '450 ms', 450),
+                      _analysisPreset('Deep', '700 ms', 700),
                     ],
                   ),
                   const SizedBox(height: 15),

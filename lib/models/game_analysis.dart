@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'chess_game.dart';
 
 enum MoveQuality {
@@ -14,6 +16,24 @@ enum MoveQuality {
   final String assetName;
 
   String get assetPath => 'assets/move_ratings/$assetName.png';
+
+  static MoveQuality fromWinChanceShift({
+    required bool hasBetterMove,
+    required bool isBestMove,
+    required double before,
+    required double after,
+  }) {
+    if (!hasBetterMove) return MoveQuality.good;
+    if (isBestMove) return MoveQuality.best;
+
+    final shift = before - after;
+    if (shift < 0.05 || (before >= 0.5 && after >= 0.5)) {
+      return MoveQuality.good;
+    }
+    if (shift < 0.11) return MoveQuality.inaccuracy;
+    if (shift < 0.24) return MoveQuality.mistake;
+    return MoveQuality.blunder;
+  }
 }
 
 class EngineEvaluation {
@@ -52,6 +72,17 @@ class EngineEvaluation {
     }
     final pawns = whiteCentipawns / 100;
     return '${pawns >= 0 ? '+' : ''}${pawns.toStringAsFixed(2)}';
+  }
+
+  double winningChances(bool forWhite) {
+    final score =
+        isMate
+            ? (21 - math.min(10, rawScore.abs())) *
+                100 *
+                (rawScore >= 0 ? 1 : -1)
+            : whiteCentipawns.clamp(-1000, 1000);
+    final whiteChances = 2 / (1 + math.exp(-0.00368208 * score)) - 1;
+    return forWhite ? whiteChances : -whiteChances;
   }
 }
 
@@ -109,6 +140,11 @@ class MoveAnalysis {
 
   int get evaluationForMover =>
       move.isWhite ? after.whiteCentipawns : -after.whiteCentipawns;
+
+  double get winningChancesBefore => before.winningChances(move.isWhite);
+  double get winningChancesAfter => after.winningChances(move.isWhite);
+  double get winningChancesLoss =>
+      math.max(0, winningChancesBefore - winningChancesAfter);
 }
 
 class AnalysisReport {

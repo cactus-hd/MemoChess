@@ -51,11 +51,13 @@ void main() {
     for (final message in feedback) {
       expect(message, contains('Nf3'));
       expect(message, contains('d4'));
-      expect(message, contains('75'));
+      expect(message, isNot(contains('75 cp')));
+      expect(message, isNot(contains('d5')));
+      expect(message.split('.').length, lessThanOrEqualTo(3));
     }
   });
 
-  test('best-move advice compares the played move with the engine line', () {
+  test('best-move advice stays concise and avoids raw engine lines', () {
     final advice =
         Coach.all
             .map((coach) => commentary.bestMoveReason(coach, analysis))
@@ -63,8 +65,9 @@ void main() {
 
     for (final message in advice) {
       expect(message, contains('d4'));
-      expect(message, contains('75 cp'));
-      expect(message, contains('d5'));
+      expect(message, isNot(contains('cp')));
+      expect(message, isNot(contains('d5')));
+      expect(message.split('.').length, lessThanOrEqualTo(3));
     }
   });
 

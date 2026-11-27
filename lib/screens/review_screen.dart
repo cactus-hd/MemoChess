@@ -12,6 +12,7 @@ import '../services/game_analyzer.dart';
 import '../services/review_sound_service.dart';
 import '../widgets/chess_board.dart';
 import '../widgets/evaluation_graph.dart';
+import '../widgets/game_mode_badge.dart';
 import '../widgets/review_move_timeline.dart';
 
 class ReviewScreen extends StatefulWidget {
@@ -222,9 +223,18 @@ class _ReviewScreenState extends State<ReviewScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Game review',
-          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Flexible(
+              child: Text(
+                'Game review',
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
+              ),
+            ),
+            const SizedBox(width: 8),
+            GameModeBadge(game: widget.game, compact: true),
+          ],
         ),
         actions: [
           PopupMenuButton<String>(
@@ -790,11 +800,22 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  '${game.event}  ·  ${game.date}  ·  ${game.timeControl}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: AppColors.muted, fontSize: 9),
+                Row(
+                  children: [
+                    GameModeBadge(game: game, compact: true),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '${game.event}  ·  ${game.date}  ·  ${game.timeControl}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 9,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

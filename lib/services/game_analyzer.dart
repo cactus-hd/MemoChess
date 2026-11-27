@@ -51,10 +51,23 @@ class GameAnalyzer {
                 ? before.whiteCentipawns - after.whiteCentipawns
                 : after.whiteCentipawns - before.whiteCentipawns;
         final loss = math.max(0, rawLoss).toInt();
-        final isBest = before.bestMove?.toLowerCase() == move.uci.toLowerCase();
-        final quality = _quality(loss, isBest);
+        final bestMove = before.bestMove;
+        final isBest =
+            bestMove != null &&
+            bestMove.toLowerCase() == move.uci.toLowerCase();
+        final winningChancesBefore = before.winningChances(move.isWhite);
+        final winningChancesAfter = after.winningChances(move.isWhite);
+        final quality = MoveQuality.fromWinChanceShift(
+          hasBetterMove: bestMove != null,
+          isBestMove: isBest,
+          before: winningChancesBefore,
+          after: winningChancesAfter,
+        );
+        final winningChancesLoss = math
+            .max(0.0, winningChancesBefore - winningChancesAfter)
+            .clamp(0.0, 2.0);
         final estimate =
-            (100 * math.exp(-loss / 360)).round().clamp(0, 100).toInt();
+            (100 * (1 - winningChancesLoss / 2)).round().clamp(0, 100).toInt();
         final bestMoveLine = _toSanLine(
           game.positions[index],
           before.bestMove == null ? const [] : [before.bestMove!],
@@ -116,14 +129,5 @@ class GameAnalyzer {
     } on StateError {
       return const [];
     }
-  }
-
-  MoveQuality _quality(int loss, bool isBest) {
-    if (isBest) return MoveQuality.best;
-    if (loss <= 8) return MoveQuality.excellent;
-    if (loss <= 25) return MoveQuality.good;
-    if (loss <= 60) return MoveQuality.inaccuracy;
-    if (loss <= 120) return MoveQuality.mistake;
-    return MoveQuality.blunder;
   }
 }
