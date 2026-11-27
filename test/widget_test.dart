@@ -1,12 +1,26 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:chessmemo/app.dart';
 
 void main() {
-  testWidgets('ChessMemo builds when a coach is already selected', (tester) async {
+  testWidgets('home is English and opens the PGN import sheet', (tester) async {
     await tester.pumpWidget(const ChessMemoApp(initialCoachId: 'bob'));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    expect(find.byType(ChessMemoApp), findsOneWidget);
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app.locale, const Locale('en'));
+    expect(find.text('Every game has a lesson.'), findsOneWidget);
+    expect(find.text('Review a game'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Review a game'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Paste a PGN from Chess.com or another chess site.'),
+      findsOneWidget,
+    );
+    expect(find.text('Analyze game'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

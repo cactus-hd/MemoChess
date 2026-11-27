@@ -5,7 +5,8 @@ ChessMemo is an Android/iOS-first Flutter app for reviewing Chess.com PGN export
 ## Included in this project
 
 - First-run coach selection with the four supplied characters: Bob the Parrot, Khook, Mr. Peanut, and Nilla.
-- Persian-first home screen with PGN paste, clipboard paste, and quick / standard / deeper analysis presets.
+- English-first, compact home screen with PGN paste, clipboard paste, and quick / balanced / deep analysis presets.
+- Responsive game-review workspace with animated board navigation, move list, evaluation graph, and coach commentary.
 - PGN parsing and legal mainline replay, including custom FEN starting positions and castling.
 - Stockfish analysis of every position in the game: evaluation, best move, principal variation, and search depth.
 - Move labels based on centipawn loss, evaluation graph, board navigation, move list, and coach commentary.

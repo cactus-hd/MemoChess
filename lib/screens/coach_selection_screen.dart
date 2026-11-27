@@ -19,8 +19,17 @@ class CoachSelectionScreen extends StatefulWidget {
 }
 
 class _CoachSelectionScreenState extends State<CoachSelectionScreen> {
-  Coach _selected = Coach.all.first;
+  final PageController _pages = PageController();
+  int _selectedIndex = 0;
   bool _saving = false;
+
+  Coach get _selected => Coach.all[_selectedIndex];
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
 
   Future<void> _continue() async {
     if (_saving) return;
@@ -36,7 +45,7 @@ class _CoachSelectionScreenState extends State<CoachSelectionScreen> {
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('ذخیره مربی انجام نشد: $error')),
+        SnackBar(content: Text('Could not save your coach: $error')),
       );
     }
   }
@@ -47,103 +56,178 @@ class _CoachSelectionScreenState extends State<CoachSelectionScreen> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 620),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(22, 28, 22, 22),
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: AppColors.accent.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(15),
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(22, 18, 22, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Image.asset('assets/logo.png', width: 38, height: 38),
+                      const SizedBox(width: 10),
+                      const Text(
+                        'CHESSMEMO',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 2,
+                        ),
                       ),
-                      child: const Icon(Icons.auto_awesome_rounded, color: AppColors.accent),
+                      const Spacer(),
+                      Text(
+                        '${_selectedIndex + 1} / ${Coach.all.length}',
+                        style: const TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 26),
+                  const Text(
+                    'Choose your coach',
+                    style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Swipe to find the voice that fits your game.',
+                    style: TextStyle(color: AppColors.muted, fontSize: 13),
+                  ),
+                  const SizedBox(height: 18),
+                  Expanded(
+                    child: PageView.builder(
+                      controller: _pages,
+                      itemCount: Coach.all.length,
+                      onPageChanged:
+                          (index) => setState(() => _selectedIndex = index),
+                      itemBuilder: (context, index) {
+                        final coach = Coach.all[index];
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 220),
+                            padding: const EdgeInsets.all(22),
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(26),
+                              border: Border.all(
+                                color: coach.color.withValues(alpha: 0.55),
+                              ),
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  coach.color.withValues(alpha: 0.12),
+                                  AppColors.surface,
+                                  AppColors.surface,
+                                ],
+                              ),
+                            ),
+                            child: LayoutBuilder(
+                              builder: (context, constraints) {
+                                final imageHeight =
+                                    (constraints.maxHeight * 0.57)
+                                        .clamp(150.0, 280.0)
+                                        .toDouble();
+                                return Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    SizedBox(
+                                      height: imageHeight,
+                                      child: Image.asset(
+                                        coach.asset,
+                                        fit: BoxFit.contain,
+                                        filterQuality: FilterQuality.none,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 15),
+                                    Text(
+                                      coach.name,
+                                      textDirection: TextDirection.ltr,
+                                      style: const TextStyle(
+                                        fontSize: 24,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Text(
+                                      coach.title,
+                                      style: TextStyle(
+                                        color: coach.color,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 13),
+                                    ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 330,
+                                      ),
+                                      child: Text(
+                                        coach.intro,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          color: AppColors.muted,
+                                          fontSize: 14,
+                                          height: 1.55,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                          ),
+                        );
+                      },
                     ),
-                    const SizedBox(width: 12),
-                    const Text('CHESSMEMO', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 2.2)),
-                  ],
-                ),
-                const SizedBox(height: 34),
-                const Text(
-                  'از این به بعد، تنها تحلیل نمی‌کنی.',
-                  style: TextStyle(fontSize: 28, height: 1.35, fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 10),
-                const Text(
-                  'مربی خودت را انتخاب کن. هر چهار نفر با سبک متفاوت، نتیجه تحلیل موتور را برایت توضیح می‌دهند.',
-                  style: TextStyle(color: AppColors.muted, height: 1.9, fontSize: 14),
-                ),
-                const SizedBox(height: 26),
-                ...Coach.all.map(_coachCard),
-                const SizedBox(height: 14),
-                FilledButton.icon(
-                  onPressed: _saving ? null : _continue,
-                  icon: const Icon(Icons.arrow_forward_rounded),
-                  label: Text(_saving ? 'در حال ذخیره...' : 'شروع با ${_selected.name}'),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'انتخاب مربی بعداً از داخل برنامه قابل تغییر است.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.muted, fontSize: 12),
-                ),
-              ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(Coach.all.length, (index) {
+                      final selected = index == _selectedIndex;
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        width: selected ? 22 : 7,
+                        height: 7,
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        decoration: BoxDecoration(
+                          color:
+                              selected
+                                  ? _selected.color
+                                  : AppColors.surfaceRaised,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: 15),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _saving ? null : _continue,
+                      icon:
+                          _saving
+                              ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.background,
+                                ),
+                              )
+                              : const Icon(Icons.arrow_forward_rounded),
+                      label: Text(
+                        _saving ? 'Saving…' : 'Continue with ${_selected.name}',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _coachCard(Coach coach) {
-    final selected = _selected.id == coach.id;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(22),
-        onTap: () => setState(() => _selected = coach),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.all(15),
-          decoration: BoxDecoration(
-            color: selected ? coach.color.withValues(alpha: 0.09) : AppColors.surface,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: selected ? coach.color : AppColors.border, width: selected ? 1.6 : 1),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 82,
-                height: 82,
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: coach.color.withValues(alpha: 0.13),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Image.asset(coach.asset, fit: BoxFit.contain, filterQuality: FilterQuality.none),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(coach.name, textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-                    const SizedBox(height: 3),
-                    Text(coach.title, style: TextStyle(color: coach.color, fontSize: 12, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 7),
-                    Text(coach.intro, style: const TextStyle(color: AppColors.muted, fontSize: 12, height: 1.65)),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Icon(
-                selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                color: selected ? coach.color : AppColors.muted,
-              ),
-            ],
           ),
         ),
       ),

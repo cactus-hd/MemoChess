@@ -8,22 +8,26 @@ class PgnParserService {
   ChessGame parse(String rawPgn) {
     final cleaned = rawPgn.trim();
     if (cleaned.isEmpty) {
-      throw const FormatException('متن PGN خالی است.');
+      throw const FormatException('Paste a PGN game to get started.');
     }
 
     try {
       final parsedGames = PgnGame.parseMultiGamePgn(cleaned);
       if (parsedGames.isEmpty) {
-        throw const FormatException('هیچ بازی معتبری در PGN پیدا نشد.');
+        throw const FormatException('No valid game was found in this PGN.');
       }
       if (parsedGames.length > 1) {
-        throw const FormatException('در هر نوبت فقط یک بازی را وارد کن؛ فایل انتخابی چند بازی دارد.');
+        throw const FormatException(
+          'Import one game at a time. This PGN contains multiple games.',
+        );
       }
 
       final parsed = parsedGames.first;
       final variant = (parsed.headers['Variant'] ?? 'Standard').toLowerCase();
       if (variant != 'standard' && variant != 'chess') {
-        throw FormatException('فعلاً فقط شطرنج استاندارد پشتیبانی می‌شود؛ نوع بازی: $variant');
+        throw FormatException(
+          'Only standard chess is supported. Found variant: $variant.',
+        );
       }
 
       var position = PgnGame.startingPosition(parsed.headers);
@@ -33,23 +37,22 @@ class PgnParserService {
       final nodes = parsed.moves.mainline().toList(growable: false);
 
       if (nodes.isEmpty) {
-        throw const FormatException('هیچ حرکتی در این PGN وجود ندارد.');
+        throw const FormatException('This PGN does not contain any moves.');
       }
 
       for (var index = 0; index < nodes.length; index++) {
         final node = nodes[index];
         final move = position.parseSan(node.san);
         if (move == null) {
-          throw FormatException('حرکت ${index + 1} (${node.san}) در این موقعیت قانونی نیست.');
+          throw FormatException(
+            'Move ${index + 1} (${node.san}) is illegal in this position.',
+          );
         }
 
         final before = position;
         final sanResult = before.makeSan(move);
         final nextPosition = sanResult.$1;
-        final comments = <String>[
-          ...?node.startingComments,
-          ...?node.comments,
-        ];
+        final comments = <String>[...?node.startingComments, ...?node.comments];
         moves.add(
           ChessMove(
             san: sanResult.$2,
@@ -80,7 +83,7 @@ class PgnParserService {
     } on FormatException {
       rethrow;
     } catch (error) {
-      throw FormatException('PGN قابل خواندن نیست: $error');
+      throw FormatException('Could not read this PGN: $error');
     }
   }
 }

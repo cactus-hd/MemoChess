@@ -15,11 +15,9 @@ class ChessMemoApp extends StatelessWidget {
     return MaterialApp(
       title: 'ChessMemo',
       debugShowCheckedModeBanner: false,
+      locale: const Locale('en'),
+      supportedLocales: const [Locale('en')],
       theme: AppTheme.dark,
-      builder: (context, child) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: child ?? const SizedBox.shrink(),
-      ),
       home: _RootGate(initialCoachId: initialCoachId),
     );
   }
@@ -50,9 +48,6 @@ class _RootGateState extends State<_RootGate> {
         onCoachSelected: _setCoach,
       );
     }
-    return HomeScreen(
-      coach: coach,
-      onCoachChanged: _setCoach,
-    );
+    return HomeScreen(coach: coach, onCoachChanged: _setCoach);
   }
 }

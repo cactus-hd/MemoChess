@@ -8,94 +8,126 @@ class CoachCommentary {
   String headline(Coach coach) {
     switch (coach.id) {
       case 'bob':
-        return 'بزن بریم سراغ حرکت‌ها!';
+        return "Let's get into the game!";
       case 'khook':
-        return 'خب، ببینیم روی صفحه چه خبر بوده';
+        return 'A relaxed look at the position';
       case 'peanut':
-        return 'گزارش فنی موقعیت';
+        return 'Engine report';
       default:
-        return 'با هم بازی را مرور کنیم';
+        return "Let's review this together";
     }
   }
 
   String welcome(Coach coach, ChessGame game) {
     switch (coach.id) {
       case 'bob':
-        return 'چه بازی‌ای! من و تو حرکت‌به‌حرکت جلو می‌رویم تا لحظه‌های طلایی و فرصت‌های ازدست‌رفته را پیدا کنیم.';
+        return "What a game! We'll find the big moments, strong ideas, and missed chances together.";
       case 'khook':
-        return 'اول یک نفس راحت. قرار نیست بابت اشتباه‌ها دعوات کنم؛ فقط می‌خواهیم بفهمیم کجا می‌شد بهتر بازی کرد.';
+        return "Take a breath. No blame here—let's just see where a different move could have helped.";
       case 'peanut':
-        return 'تحلیل هر موقعیت بر اساس ارزیابی موتور Stockfish انجام شده است. افت ارزیابی هر حرکت، معیار اصلی دسته‌بندی خواهد بود.';
+        return 'Every position was evaluated by Stockfish. Move quality is based on the change in evaluation.';
       default:
-        return 'این بازی را به چند درس کوچک تبدیل می‌کنیم. از حرکت‌های خوب شروع می‌کنیم و بعد سراغ موقعیت‌هایی می‌رویم که ارزش تمرین دارند.';
+        return "We'll turn this game into a few practical lessons, starting with the positions worth revisiting.";
     }
   }
 
   String feedback(Coach coach, MoveAnalysis analysis) {
     final move = analysis.move;
-    final moveName = '${move.moveNumber}${move.isWhite ? '.' : '...'} ${move.san}';
+    final moveName =
+        '${move.moveNumber}${move.isWhite ? '.' : '...'} ${move.san}';
     final best = _squareArrow(analysis.bestMove);
     final loss = analysis.centipawnLoss;
 
     switch (coach.id) {
       case 'bob':
         return switch (analysis.quality) {
-          MoveQuality.best => 'عالی بود! $moveName دقیقاً انتخاب اول موتور بود. همین ریتم را نگه دار! 🔥',
-          MoveQuality.excellent => 'آفرین! $moveName تقریباً همان قدرت حرکت برتر را داشت. فقط حدود $loss سنتی‌پیاده اختلاف ارزیابی داریم.',
-          MoveQuality.good => 'حرکت بدی نبود! ولی یک ادامه قوی‌تر هم وجود داشت: $best. دفعه بعد آن را هم بررسی کن.',
-          MoveQuality.inaccuracy => 'اینجا کمی از دقت فاصله گرفتیم. $best را کنار حرکت خودت بگذار و تفاوت دو موقعیت را ببین.',
-          MoveQuality.mistake => 'اوه! این حرکت فرصت مهمی به حریف داد. نگران نباش؛ همین نقطه می‌تواند یک تمرین عالی باشد.',
-          MoveQuality.blunder => 'اینجا ورق بازی برگشت! قبل از این حرکت یک بار دیگر تهدیدهای حریف را اسکن کن. بهترین مسیر: $best.',
+          MoveQuality.best =>
+            'Brilliant! $moveName was the engine\'s top choice. Keep that momentum going!',
+          MoveQuality.excellent =>
+            'Great find! $moveName was close to the best line, just $loss cp away.',
+          MoveQuality.good =>
+            'Solid move. There was an even stronger continuation: $best.',
+          MoveQuality.inaccuracy =>
+            'A small slip here. Compare your move with $best and see how the position changes.',
+          MoveQuality.mistake =>
+            'This gave your opponent a real chance. Turn it into a puzzle and try again.',
+          MoveQuality.blunder =>
+            'The game swung here. Scan for your opponent\'s threats before moving. Best was $best.',
         };
       case 'khook':
         return switch (analysis.quality) {
-          MoveQuality.best => 'این یکی تمیز بود! $moveName انتخاب اول موتور شد. منم بهش یک اردک طلایی می‌دم.',
-          MoveQuality.excellent => 'خیلی خوب پیش رفتی. فقط یک تفاوت کوچک با انتخاب اول موتور دیده می‌شود؛ حدود $loss سنتی‌پیاده.',
-          MoveQuality.good => 'قابل دفاعه، ولی یک راه نرم‌تر هم داشتیم: $best. گاهی یک خانه جابه‌جایی همه‌چیز را عوض می‌کند.',
-          MoveQuality.inaccuracy => 'اینجا یک ذره عجله کردیم. قبل از حرکت بعدی، ببین حریف چه مهره‌ای را هدف گرفته.',
-          MoveQuality.mistake => 'این حرکت کمی اوضاع را شلوغ کرد! ادامه پیشنهادی موتور $best است؛ آن را با حرکت خودت مقایسه کن.',
-          MoveQuality.blunder => 'اینجا یک فرصت بزرگ را جا گذاشتیم! تهدید حریف را دوباره بررسی کن. تهدید حریف را دوباره چک کن.',
+          MoveQuality.best =>
+            'Clean move! $moveName was Stockfish\'s first choice. Duck-approved.',
+          MoveQuality.excellent =>
+            'Nicely played. There was only a small $loss cp gap to the top move.',
+          MoveQuality.good =>
+            'Totally playable, though $best was a little smoother.',
+          MoveQuality.inaccuracy =>
+            'We rushed this one a bit. Check which of your pieces is under attack.',
+          MoveQuality.mistake =>
+            'Things got tricky here. Compare your move with the engine idea: $best.',
+          MoveQuality.blunder =>
+            'A big chance slipped by. Take another look at the opponent\'s threat.',
         };
       case 'peanut':
         return switch (analysis.quality) {
-          MoveQuality.best => '$moveName با بهترین حرکت موتور مطابقت دارد. افت ارزیابی: $loss cp. تصمیم دقیق.',
-          MoveQuality.excellent => '$moveName در محدوده حرکت‌های بسیار دقیق قرار می‌گیرد. اختلاف با خط موتور: $loss cp.',
-          MoveQuality.good => 'کیفیت حرکت قابل قبول است، اما انتخاب برتر $best بود. افت ارزیابی ثبت‌شده: $loss cp.',
-          MoveQuality.inaccuracy => 'بی‌دقتی: افت ارزیابی حدود $loss cp. این موقعیت را با واریانت موتور بررسی کن.',
-          MoveQuality.mistake => 'اشتباه: افت ارزیابی حدود $loss cp. پیشنهاد موتور از این موقعیت با $best آغاز می‌شود.',
-          MoveQuality.blunder => 'اشتباه فاحش: افت ارزیابی حدود $loss cp. این موقعیت یکی از اولویت‌های مرور مجدد است.',
+          MoveQuality.best =>
+            '$moveName matches the engine\'s top move. Evaluation loss: $loss cp.',
+          MoveQuality.excellent =>
+            '$moveName is highly accurate, with a $loss cp difference from the top line.',
+          MoveQuality.good =>
+            'Playable, but $best was the strongest continuation. Evaluation loss: $loss cp.',
+          MoveQuality.inaccuracy =>
+            'Inaccuracy: approximately $loss cp lost. Review the engine line from this position.',
+          MoveQuality.mistake =>
+            'Mistake: approximately $loss cp lost. The engine starts with $best.',
+          MoveQuality.blunder =>
+            'Blunder: approximately $loss cp lost. Prioritize this position for review.',
         };
       default:
         return switch (analysis.quality) {
-          MoveQuality.best => 'آفرین! این حرکت بهترین انتخاب موتور بود. این الگو را به خاطر بسپار.',
-          MoveQuality.excellent => 'حرکت خیلی خوبی بود. اختلاف ارزیابی کم است و تصمیم کلی درست بوده.',
-          MoveQuality.good => 'انتخاب قابل قبولی بود. مسیر $best هم ارزش بررسی دارد.',
-          MoveQuality.inaccuracy => 'اینجا کمی دقت کم شد. ببین با $best چه تفاوتی در موقعیت ایجاد می‌شود.',
-          MoveQuality.mistake => 'این حرکت به حریف فرصت داد. بهتر است این موقعیت را یک بار دیگر خودت حل کنی.',
-          MoveQuality.blunder => 'این مهم‌ترین نقطه برای یادگیری است. قبل از هر حرکت، تهدید مستقیم حریف را بررسی کن.',
+          MoveQuality.best =>
+            'Excellent choice—the engine found the same move. Remember this pattern.',
+          MoveQuality.excellent =>
+            'A very strong move. The evaluation barely changed.',
+          MoveQuality.good =>
+            'A reasonable choice. The alternative $best is worth exploring.',
+          MoveQuality.inaccuracy =>
+            'A little accuracy was lost. Compare the resulting positions after $best.',
+          MoveQuality.mistake =>
+            'This gave your opponent an opportunity. Try solving the position again.',
+          MoveQuality.blunder =>
+            'This is a valuable lesson. Check for immediate threats before you move.',
         };
     }
   }
 
   String summary(Coach coach, AnalysisReport report) {
     final moves = report.moveAnalyses;
-    final critical = moves.where((m) => m.quality == MoveQuality.blunder || m.quality == MoveQuality.mistake).length;
+    final critical =
+        moves
+            .where(
+              (m) =>
+                  m.quality == MoveQuality.blunder ||
+                  m.quality == MoveQuality.mistake,
+            )
+            .length;
     if (moves.isEmpty) return welcome(coach, report.game);
 
     switch (coach.id) {
       case 'bob':
-        return 'بازی تموم شد! ${report.blunders} اشتباه فاحش و ${report.mistakes} اشتباه مهم پیدا کردیم. خبر خوب؟ همه‌شان قابل تبدیل به تمرین‌اند.';
+        return 'Game over! We found ${report.blunders} blunders and ${report.mistakes} mistakes. Each one is a chance to improve.';
       case 'khook':
-        return 'در مجموع $critical موقعیت مهم برای مرور داریم. قرار نیست همه‌چیز را یک‌روزه درست کنیم؛ از سخت‌ترین موقعیت شروع می‌کنیم.';
+        return '$critical key positions are worth another look. Start with one, and take it step by step.';
       case 'peanut':
-        return 'ارزیابی موتور برای ${moves.length} نیم‌حرکت محاسبه شد. میانگین دقت تخمینی سفید ${report.whiteAccuracy}% و سیاه ${report.blackAccuracy}% است.';
+        return 'Stockfish evaluated ${moves.length} half-moves. Estimated accuracy: White ${report.whiteAccuracy}% · Black ${report.blackAccuracy}%.';
       default:
-        return 'بهترین کار این است که اول ${report.blunders + report.mistakes} موقعیت پرریسک را دوباره حل کنی و بعد به سراغ بی‌دقتی‌های کوچک بروی.';
+        return 'Revisit ${report.blunders + report.mistakes} critical positions first, then work through the smaller inaccuracies.';
     }
   }
 
   String _squareArrow(String? uci) {
-    if (uci == null || uci.length < 4) return 'بهترین ادامه موتور';
+    if (uci == null || uci.length < 4) return 'the engine continuation';
     return '${uci.substring(0, 2)} → ${uci.substring(2, 4)}';
   }
 }

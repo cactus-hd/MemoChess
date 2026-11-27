@@ -1,18 +1,17 @@
 import 'chess_game.dart';
 
 enum MoveQuality {
-  best('بهترین', 'best', 'Best'),
-  excellent('عالی', 'excellent', 'Excellent'),
-  good('خوب', 'good', 'Good'),
-  inaccuracy('بی‌دقتی', 'inaccuracy', 'Inaccuracy'),
-  mistake('اشتباه', 'mistake', 'Mistake'),
-  blunder('اشتباه فاحش', 'blunder', 'Blunder');
+  best('Best', 'best'),
+  excellent('Excellent', 'excellent'),
+  good('Good', 'good'),
+  inaccuracy('Inaccuracy', 'inaccuracy'),
+  mistake('Mistake', 'mistake'),
+  blunder('Blunder', 'blunder');
 
-  const MoveQuality(this.persianLabel, this.assetName, this.englishLabel);
+  const MoveQuality(this.englishLabel, this.assetName);
 
-  final String persianLabel;
-  final String assetName;
   final String englishLabel;
+  final String assetName;
 
   String get assetPath => 'assets/move_ratings/$assetName.png';
 }
@@ -40,7 +39,9 @@ class EngineEvaluation {
 
   String get display {
     if (isTerminalMate) {
-      return whiteCentipawns > 0 ? 'مات به نفع سفید' : 'مات به نفع سیاه';
+      return whiteCentipawns > 0
+          ? 'White wins by checkmate'
+          : 'Black wins by checkmate';
     }
     if (isMate) {
       final signedMoves = rawScore;
@@ -85,18 +86,25 @@ class AnalysisReport {
   final List<MoveAnalysis> moveAnalyses;
   final Duration analysisTime;
 
-  List<MoveAnalysis> get whiteMoves => moveAnalyses.where((m) => m.move.isWhite).toList();
-  List<MoveAnalysis> get blackMoves => moveAnalyses.where((m) => !m.move.isWhite).toList();
+  List<MoveAnalysis> get whiteMoves =>
+      moveAnalyses.where((m) => m.move.isWhite).toList();
+  List<MoveAnalysis> get blackMoves =>
+      moveAnalyses.where((m) => !m.move.isWhite).toList();
 
   int get whiteAccuracy => _averageAccuracy(whiteMoves);
   int get blackAccuracy => _averageAccuracy(blackMoves);
 
-  int get blunders => moveAnalyses.where((m) => m.quality == MoveQuality.blunder).length;
-  int get mistakes => moveAnalyses.where((m) => m.quality == MoveQuality.mistake).length;
-  int get inaccuracies => moveAnalyses.where((m) => m.quality == MoveQuality.inaccuracy).length;
+  int get blunders =>
+      moveAnalyses.where((m) => m.quality == MoveQuality.blunder).length;
+  int get mistakes =>
+      moveAnalyses.where((m) => m.quality == MoveQuality.mistake).length;
+  int get inaccuracies =>
+      moveAnalyses.where((m) => m.quality == MoveQuality.inaccuracy).length;
 
   static int _averageAccuracy(List<MoveAnalysis> moves) {
     if (moves.isEmpty) return 0;
-    return (moves.fold<int>(0, (sum, move) => sum + move.accuracyEstimate) / moves.length).round();
+    return (moves.fold<int>(0, (sum, move) => sum + move.accuracyEstimate) /
+            moves.length)
+        .round();
   }
 }
