@@ -1,95 +1,43 @@
-# ChessMemo — Offline Chess Game Analysis
+<p align="center">
+  <img src="assets/logo.png" width="72" alt="ChessMemo logo">
+  <br>
+  <strong>ChessMemo</strong>
+  <br>
+  <em>Review smarter. Play stronger.</em>
+</p>
 
-ChessMemo is an Android/iOS-first Flutter app for reviewing Chess.com PGN exports locally. It does not sign in to Chess.com, call a cloud API, or upload game data. The PGN is parsed in Dart and the positions are evaluated by a bundled Stockfish engine on the device. The first developer build needs network access to fetch Flutter packages; after the app is built and installed, PGN parsing and analysis do not need internet access.
+<p align="center">
+  <img src="docs/chessmemo-showcase.gif" width="100%" alt="Animated ChessMemo game review with a moving piece, engine evaluation, move rating, and coach">
+</p>
 
-## Included in this project
+<p align="center">
+  <strong>Your games stay yours.</strong> Analyze chess PGNs locally with Stockfish, explore every move, and learn with a coach that fits your style.
+</p>
 
-- First-run coach selection with the four supplied characters: Bob the Parrot, Khook, Mr. Peanut, and Nilla.
-- English-first, compact home screen with PGN paste, clipboard paste, and quick / balanced / deep analysis presets.
-- Responsive game-review workspace with animated board navigation, move list, evaluation graph, and coach commentary.
-- PGN parsing and legal mainline replay, including custom FEN starting positions and castling.
-- Stockfish analysis of every position in the game: evaluation, best move, principal variation, and search depth.
-- Move labels based on centipawn loss, evaluation graph, board navigation, move list, and coach commentary.
-- Supplied board textures, two piece sets, game-mode images, and move-rating icons.
-- Coach choice is saved locally with `shared_preferences`.
+## What you get
 
-## Requirements
+- On-device analysis, move ratings, best-move suggestions, and an interactive review board.
+- Seven distinctive coaches, each with a voice preview.
+- PGN import, multiple board and piece themes, and game-mode recognition.
+- Private by design: no account, cloud upload, or Chess.com connection.
 
-- Flutter 3.29 or newer.
-- Dart 3.7 or newer (required by `dartchess 0.15.x`).
-- Android or iOS for the bundled `multistockfish` native engine. This particular engine plugin does not provide Windows, macOS, Linux, or Web support.
+## Run it
 
-## Setup
-
-This archive contains the Flutter application source and assets. The local build environment used to prepare this archive did not have the Flutter SDK installed, so native platform runners and a device build could not be generated or tested here. A bootstrap script safely stashes the application `lib/` and `pubspec.yaml`, generates Android/iOS runner folders using the Flutter SDK on your computer, then restores the supplied app source.
-
-**Windows (PowerShell):**
-
-```powershell
-Set-ExecutionPolicy -Scope Process Bypass
-.\scripts\bootstrap_windows.ps1
-flutter run
-```
-
-**macOS / Linux:**
+Requires Flutter 3.29+ and Dart 3.7+.
 
 ```bash
-chmod +x scripts/bootstrap.sh
-./scripts/bootstrap.sh
+flutter pub get
 flutter run
 ```
 
-The script refuses to run when `android/` or `ios/` already exists, so it will not overwrite an existing native project. Connect an Android device or start an emulator before `flutter run`. iOS builds require macOS and Xcode. Once the native runner exists, you can also create a release APK with `flutter build apk --release`.
+Android and iOS are supported; iOS builds require macOS and Xcode. The bundled Stockfish engine does not currently support web or desktop.
 
-## Chess.com: export a PGN
+## Import a game
 
-- **Web:** open the game, go to its Analysis view, choose Share, open the PGN tab, and copy/download the PGN.
-- **Android:** open the game, tap **More**, then **Export PGN**. Copy the PGN text and paste it into ChessMemo.
-- **iOS:** open Game Analysis, choose **Options → Share**, then copy the PGN text.
+Export a standard-chess PGN from Chess.com or another site, then paste it into ChessMemo. Analysis runs on your device. Move labels are ChessMemo estimates—not Chess.com's proprietary ratings.
 
-ChessMemo currently accepts one standard-chess game per import. It analyses the PGN mainline; side variations are not currently presented as separate branches.
+## Built with
 
-## Analysis model and important limitations
+Flutter · Dart · [dartchess](https://pub.dev/packages/dartchess) · [multistockfish](https://pub.dev/packages/multistockfish)
 
-- `dartchess` validates the PGN moves and creates an immutable FEN snapshot before and after every ply.
-- `multistockfish` runs Stockfish 19 locally. The default `StockfishFlavor.light` build embeds a compact NNUE network (about 1 MB), which makes the engine available offline without downloading a network file. It is a deliberate app-size / strength trade-off; very deep cloud analysis can still find different moves.
-- The three analysis presets are **per-position engine time**, not total game time. A 70-ply game requires 71 position searches. Deeper analysis and long games therefore take longer and consume more battery.
-- Move labels and the displayed accuracy estimate are ChessMemo heuristics based on the change in Stockfish evaluation. They are **not** Chess.com's private classification thresholds or official Accuracy formula.
-- Coach responses are deterministic, offline templates that interpret engine results. They are not generated by an online LLM, and they do not invent strategic explanations that the engine did not provide.
-- The MVP covers the core game-review workflow. It does not yet reproduce every Chess.com feature (for example, cloud game archive, account sync, opening explorer, cloud game collections, or Chess.com's exact Brilliant/Great move heuristics).
-- The code intentionally does not connect to Chess.com. The user exports the PGN manually, and the analysis remains on-device. The multistockfish package runs on Android and iOS; this build does not target Flutter Web or desktop.
-
-## Development note
-
-The native Stockfish engine uses background isolates. The package documentation notes that a live engine can interfere with Flutter hot reload; leave the review screen (which disposes the engine) before hot reload, or perform a hot restart.
-
-## Project structure
-
-```text
-lib/
-  app.dart
-  main.dart
-  core/                 theme and design tokens
-  models/               coach, game, and analysis models
-  services/              PGN parsing, Stockfish UCI, analysis, coach copy
-  screens/               coach selection, import home, game review
-  widgets/               board renderer, evaluation graph, shared headings
-assets/
-  coach/                 the four supplied coach sprites
-  boards/                supplied walnut, green, and blue boards
-  pieces/                supplied 8qetl and classic piece sets
-  move_ratings/          supplied move-class icons
-  game_modes/            supplied bullet / blitz / rapid art
-```
-
-## Licences
-
-See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) before distributing the app. `dartchess`, `multistockfish`, and Stockfish are GPL-licensed components; their exact licence obligations must be reviewed for the versions resolved in `pubspec.lock`. The supplied artwork is treated as user-provided project assets; confirm you have redistribution rights for those files.
-
-## Next technical milestones
-
-1. Add native share-intent / file import for `.pgn` files.
-2. Add persistent game history and report caching.
-3. Convert best-move and principal-variation UCI tokens to SAN, then add selectable multi-PV lines.
-4. Add opening classification and a training queue built from the user's mistakes.
-5. Add more careful move classification (sacrifices, only-moves, missed wins, and forced mate detection).
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for license information.
