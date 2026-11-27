@@ -1,6 +1,4 @@
-// ChessMemo Gradle repository mirrors.
-// Applies to the root build and included builds (including Flutter's Gradle build).
-
+// Mirrors for Gradle plugin, buildscript, and project dependency resolution.
 gradle.beforeSettings { settings ->
     settings.pluginManagement.repositories {
         maven {
@@ -29,6 +27,39 @@ gradle.beforeSettings { settings ->
         maven {
             name = 'AliyunGradlePluginMirror'
             url = uri('https://maven.aliyun.com/repository/gradle-plugin')
+        }
+    }
+}
+
+gradle.beforeProject { project ->
+    project.buildscript.repositories {
+        maven {
+            name = 'AliyunGoogleBuildscriptMirror'
+            url = uri('https://maven.aliyun.com/repository/google')
+        }
+        maven {
+            name = 'AliyunPublicBuildscriptMirror'
+            url = uri('https://maven.aliyun.com/repository/public')
+        }
+        maven {
+            name = 'AliyunGradlePluginBuildscriptMirror'
+            url = uri('https://maven.aliyun.com/repository/gradle-plugin')
+        }
+    }
+
+    if (project.rootProject.name == 'android' && project == project.rootProject) {
+        project.rootProject.allprojects.each { target ->
+            target.repositories.whenObjectAdded { repository ->
+                if (repository instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository) {
+                    final repositoryUrl = repository.url.toString()
+                    if (repositoryUrl.contains('repo.maven.apache.org') ||
+                        repositoryUrl.contains('repo1.maven.org')) {
+                        repository.url = uri('https://maven.aliyun.com/repository/public')
+                    } else if (repositoryUrl.contains('dl.google.com/dl/android/maven2')) {
+                        repository.url = uri('https://maven.aliyun.com/repository/google')
+                    }
+                }
+            }
         }
     }
 }

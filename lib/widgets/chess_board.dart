@@ -1,8 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
 
-class ChessBoard extends StatelessWidget {
+class ChessBoard extends StatefulWidget {
   const ChessBoard({
     super.key,
     required this.fen,
@@ -11,6 +13,9 @@ class ChessBoard extends StatelessWidget {
     this.showCoordinates = true,
     this.lastMove,
     this.suggestedMove,
+    this.transitionFromFen,
+    this.animatedMove,
+    this.flipped = false,
   });
 
   final String fen;
@@ -19,26 +24,98 @@ class ChessBoard extends StatelessWidget {
   final bool showCoordinates;
   final String? lastMove;
   final String? suggestedMove;
+  final String? transitionFromFen;
+  final String? animatedMove;
+  final bool flipped;
+
+  @override
+  State<ChessBoard> createState() => _ChessBoardState();
+}
+
+class _ChessBoardState extends State<ChessBoard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _moveController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+  )..addStatusListener(_onAnimationStatus);
+  List<_PieceMotion> _motions = const [];
+
+  @override
+  void didUpdateWidget(covariant ChessBoard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.fen != oldWidget.fen &&
+        widget.animatedMove != null &&
+        widget.transitionFromFen == oldWidget.fen) {
+      _startMoveAnimation(oldWidget.fen, widget.fen, widget.animatedMove!);
+    } else {
+      _moveController.stop();
+      _motions = const [];
+    }
+  }
+
+  @override
+  void dispose() {
+    _moveController.dispose();
+    super.dispose();
+  }
+
+  void _onAnimationStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed && mounted) {
+      setState(() => _motions = const []);
+    }
+  }
+
+  void _startMoveAnimation(String previousFen, String nextFen, String uci) {
+    if (uci.length < 4) return;
+    final oldPieces = _piecesFromFen(previousFen);
+    final newPieces = _piecesFromFen(nextFen);
+    final from = _squareIndex(uci.substring(0, 2));
+    final to = _squareIndex(uci.substring(2, 4));
+    if (from == null || to == null) return;
+    final movingPiece = oldPieces.where((piece) => piece.index == from);
+    if (movingPiece.isEmpty) return;
+
+    final motions = <_PieceMotion>[
+      _PieceMotion(piece: movingPiece.first, fromIndex: from, toIndex: to),
+    ];
+    if (movingPiece.first.symbol == 'k' && (to % 8 - from % 8).abs() == 2) {
+      final row = from ~/ 8;
+      final rookFiles = switch ((from % 8, to % 8)) {
+        (4, 6) => (7, 5),
+        (4, 2) => (0, 3),
+        (6, 4) => (5, 7),
+        (2, 4) => (3, 0),
+        _ => (null, null),
+      };
+      final rookFrom = rookFiles.$1 == null ? null : row * 8 + rookFiles.$1!;
+      final rookTo = rookFiles.$2 == null ? null : row * 8 + rookFiles.$2!;
+      final rook =
+          rookFrom == null
+              ? const <_BoardPiece>[]
+              : oldPieces.where((piece) => piece.index == rookFrom);
+      if (rookFrom != null &&
+          rookTo != null &&
+          rook.isNotEmpty &&
+          rook.first.symbol == 'r') {
+        motions.add(
+          _PieceMotion(piece: rook.first, fromIndex: rookFrom, toIndex: rookTo),
+        );
+      }
+    }
+
+    if (newPieces.where((piece) => piece.index == to).isEmpty) return;
+    _motions = motions;
+    _moveController.forward(from: 0);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final pieces = _piecesFromFen(fen);
-    final from =
-        lastMove != null && lastMove!.length >= 4
-            ? _squareIndex(lastMove!.substring(0, 2))
-            : null;
-    final to =
-        lastMove != null && lastMove!.length >= 4
-            ? _squareIndex(lastMove!.substring(2, 4))
-            : null;
-    final arrowFrom =
-        suggestedMove != null && suggestedMove!.length >= 4
-            ? _squareIndex(suggestedMove!.substring(0, 2))
-            : null;
-    final arrowTo =
-        suggestedMove != null && suggestedMove!.length >= 4
-            ? _squareIndex(suggestedMove!.substring(2, 4))
-            : null;
+    final pieces = _piecesFromFen(widget.fen);
+    final from = _moveSquare(widget.lastMove, 0);
+    final to = _moveSquare(widget.lastMove, 2);
+    final arrowFrom = _moveSquare(widget.suggestedMove, 0);
+    final arrowTo = _moveSquare(widget.suggestedMove, 2);
+    final movingTargets = _motions.map((motion) => motion.toIndex).toSet();
 
     return AspectRatio(
       aspectRatio: 1,
@@ -53,103 +130,42 @@ class ChessBoard extends StatelessWidget {
             builder: (context, constraints) {
               final side = constraints.maxWidth;
               final cell = side / 8;
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  Image.asset(
-                    boardAsset,
-                    fit: BoxFit.fill,
-                    filterQuality: FilterQuality.medium,
-                  ),
-                  if (from != null)
-                    _highlight(from, cell, const Color(0x7757C46F)),
-                  if (to != null) _highlight(to, cell, const Color(0x7757C46F)),
-                  if (arrowFrom != null && arrowTo != null)
-                    Positioned.fill(
-                      child: CustomPaint(
-                        painter: _MoveArrowPainter(
-                          fromIndex: arrowFrom,
-                          toIndex: arrowTo,
+              return AnimatedBuilder(
+                animation: _moveController,
+                builder:
+                    (context, _) => Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Transform.rotate(
+                          angle: widget.flipped ? math.pi : 0,
+                          child: Image.asset(
+                            widget.boardAsset,
+                            fit: BoxFit.fill,
+                            filterQuality: FilterQuality.medium,
+                          ),
                         ),
-                      ),
-                    ),
-                  ...pieces.map((piece) {
-                    final file = piece.index % 8;
-                    final row = piece.index ~/ 8;
-                    return Positioned(
-                      left: file * cell,
-                      top: row * cell,
-                      width: cell,
-                      height: cell,
-                      child: Padding(
-                        padding: EdgeInsets.all(cell * 0.055),
-                        child: Image.asset(
-                          'assets/pieces/$pieceSet/${piece.side}${piece.symbol}.png',
-                          fit: BoxFit.contain,
-                          filterQuality:
-                              pieceSet == '8qetl'
-                                  ? FilterQuality.none
-                                  : FilterQuality.medium,
-                          errorBuilder:
-                              (_, _, _) => Center(
-                                child: Text(
-                                  _fallbackGlyph(piece.side, piece.symbol),
-                                  style: TextStyle(
-                                    fontSize: cell * 0.72,
-                                    color:
-                                        piece.side == 'w'
-                                            ? Colors.white
-                                            : const Color(0xFF202020),
-                                  ),
-                                ),
+                        if (from != null)
+                          _highlight(from, cell, const Color(0x7757C46F)),
+                        if (to != null)
+                          _highlight(to, cell, const Color(0x7757C46F)),
+                        if (arrowFrom != null && arrowTo != null)
+                          Positioned.fill(
+                            child: CustomPaint(
+                              painter: _MoveArrowPainter(
+                                fromIndex: arrowFrom,
+                                toIndex: arrowTo,
                               ),
-                        ),
-                      ),
-                    );
-                  }),
-                  if (showCoordinates)
-                    ...List.generate(8, (row) {
-                      return Positioned(
-                        top: row * cell + 2,
-                        left: 3,
-                        child: Text(
-                          '${8 - row}',
-                          style: TextStyle(
-                            fontSize: (cell * 0.15).clamp(8.0, 11.0).toDouble(),
-                            fontWeight: FontWeight.w900,
-                            color:
-                                row.isEven
-                                    ? const Color(0xFFF4E6D3)
-                                    : const Color(0xFF2B3B2B),
-                            shadows: const [
-                              Shadow(color: Colors.black26, blurRadius: 2),
-                            ],
+                            ),
                           ),
-                        ),
-                      );
-                    }),
-                  if (showCoordinates)
-                    ...List.generate(8, (file) {
-                      return Positioned(
-                        bottom: 1,
-                        left: file * cell + 4,
-                        child: Text(
-                          'abcdefgh'[file],
-                          style: TextStyle(
-                            fontSize: (cell * 0.15).clamp(8.0, 11.0).toDouble(),
-                            fontWeight: FontWeight.w900,
-                            color:
-                                file.isOdd
-                                    ? const Color(0xFF2B3B2B)
-                                    : const Color(0xFFF4E6D3),
-                            shadows: const [
-                              Shadow(color: Colors.black26, blurRadius: 2),
-                            ],
-                          ),
-                        ),
-                      );
-                    }),
-                ],
+                        ...pieces
+                            .where(
+                              (piece) => !movingTargets.contains(piece.index),
+                            )
+                            .map((piece) => _positionPiece(piece, cell)),
+                        ..._motions.map((motion) => _movingPiece(motion, cell)),
+                        if (widget.showCoordinates) ..._coordinates(cell),
+                      ],
+                    ),
               );
             },
           ),
@@ -158,16 +174,120 @@ class ChessBoard extends StatelessWidget {
     );
   }
 
-  Widget _highlight(int index, double cell, Color color) {
-    final file = index % 8;
-    final row = index ~/ 8;
+  Widget _positionPiece(_BoardPiece piece, double cell) {
+    final index = _displayIndex(piece.index);
+    return Positioned(
+      left: index % 8 * cell,
+      top: index ~/ 8 * cell,
+      width: cell,
+      height: cell,
+      child: _pieceImage(piece, cell),
+    );
+  }
+
+  Widget _movingPiece(_PieceMotion motion, double cell) {
+    final progress = Curves.easeOutCubic.transform(_moveController.value);
+    final from = _displayIndex(motion.fromIndex);
+    final to = _displayIndex(motion.toIndex);
+    final file = (from % 8) + ((to % 8) - (from % 8)) * progress;
+    final row = (from ~/ 8) + ((to ~/ 8) - (from ~/ 8)) * progress;
     return Positioned(
       left: file * cell,
       top: row * cell,
       width: cell,
       height: cell,
+      child: _pieceImage(motion.piece, cell),
+    );
+  }
+
+  Widget _pieceImage(_BoardPiece piece, double cell) {
+    return Padding(
+      padding: EdgeInsets.all(cell * 0.055),
+      child: Image.asset(
+        'assets/pieces/${widget.pieceSet}/${piece.side}${piece.symbol}.png',
+        fit: BoxFit.contain,
+        filterQuality:
+            widget.pieceSet == '8qetl'
+                ? FilterQuality.none
+                : FilterQuality.medium,
+        errorBuilder:
+            (_, _, _) => Center(
+              child: Text(
+                _fallbackGlyph(piece.side, piece.symbol),
+                style: TextStyle(
+                  fontSize: cell * 0.72,
+                  color:
+                      piece.side == 'w'
+                          ? Colors.white
+                          : const Color(0xFF202020),
+                ),
+              ),
+            ),
+      ),
+    );
+  }
+
+  List<Widget> _coordinates(double cell) {
+    return [
+      ...List.generate(8, (row) {
+        final rank = widget.flipped ? row + 1 : 8 - row;
+        final lightSquare = (row.isEven);
+        return Positioned(
+          top: row * cell + 2,
+          left: 3,
+          child: Text(
+            '$rank',
+            style: TextStyle(
+              fontSize: (cell * 0.15).clamp(8.0, 11.0).toDouble(),
+              fontWeight: FontWeight.w900,
+              color:
+                  lightSquare
+                      ? const Color(0xFFF4E6D3)
+                      : const Color(0xFF2B3B2B),
+              shadows: const [Shadow(color: Colors.black26, blurRadius: 2)],
+            ),
+          ),
+        );
+      }),
+      ...List.generate(8, (file) {
+        final displayFile = widget.flipped ? 7 - file : file;
+        final lightSquare = (7 + file).isEven;
+        return Positioned(
+          bottom: 1,
+          left: file * cell + 4,
+          child: Text(
+            'abcdefgh'[displayFile],
+            style: TextStyle(
+              fontSize: (cell * 0.15).clamp(8.0, 11.0).toDouble(),
+              fontWeight: FontWeight.w900,
+              color:
+                  lightSquare
+                      ? const Color(0xFFF4E6D3)
+                      : const Color(0xFF2B3B2B),
+              shadows: const [Shadow(color: Colors.black26, blurRadius: 2)],
+            ),
+          ),
+        );
+      }),
+    ];
+  }
+
+  Widget _highlight(int index, double cell, Color color) {
+    return Positioned(
+      left: index % 8 * cell,
+      top: index ~/ 8 * cell,
+      width: cell,
+      height: cell,
       child: ColoredBox(color: color),
     );
+  }
+
+  int _displayIndex(int index) => widget.flipped ? 63 - index : index;
+
+  int? _moveSquare(String? move, int offset) {
+    if (move == null || move.length < offset + 2) return null;
+    final index = _squareIndex(move.substring(offset, offset + 2));
+    return index == null ? null : _displayIndex(index);
   }
 
   List<_BoardPiece> _piecesFromFen(String fen) {
@@ -213,12 +333,25 @@ class ChessBoard extends StatelessWidget {
   }
 }
 
+class _PieceMotion {
+  const _PieceMotion({
+    required this.piece,
+    required this.fromIndex,
+    required this.toIndex,
+  });
+
+  final _BoardPiece piece;
+  final int fromIndex;
+  final int toIndex;
+}
+
 class _BoardPiece {
   const _BoardPiece({
     required this.index,
     required this.side,
     required this.symbol,
   });
+
   final int index;
   final String side;
   final String symbol;

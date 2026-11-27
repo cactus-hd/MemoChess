@@ -26,6 +26,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _pgnController = TextEditingController();
   bool _isOpening = false;
   int _moveTimeMs = 180;
+  int _multiPv = 1;
 
   static const _samplePgn = '''[Event "ChessMemo Demo"]
 [Site "Local"]
@@ -77,6 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 game: game,
                 coach: _coach,
                 moveTimeMs: _moveTimeMs,
+                multiPv: _multiPv,
               ),
         ),
       );
@@ -203,6 +205,26 @@ class _HomeScreenState extends State<HomeScreen> {
                       _analysisPreset('Deep', '450 ms', 450),
                     ],
                   ),
+                  const SizedBox(height: 15),
+                  const Text(
+                    'ENGINE LINES',
+                    style: TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      _linePreset(1, '1 line'),
+                      const SizedBox(width: 8),
+                      _linePreset(2, '2 lines'),
+                      const SizedBox(width: 8),
+                      _linePreset(3, '3 lines'),
+                    ],
+                  ),
                   const SizedBox(height: 17),
                   SizedBox(
                     width: double.infinity,
@@ -282,6 +304,39 @@ class _HomeScreenState extends State<HomeScreen> {
                 style: const TextStyle(fontSize: 9, color: AppColors.muted),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _linePreset(int value, String label) {
+    final selected = _multiPv == value;
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(13),
+        onTap: () => setState(() => _multiPv = value),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 5),
+          decoration: BoxDecoration(
+            color:
+                selected
+                    ? AppColors.accent.withValues(alpha: 0.13)
+                    : AppColors.background,
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(
+              color: selected ? AppColors.accent : AppColors.border,
+            ),
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: selected ? AppColors.accent : AppColors.text,
+              fontSize: 10,
+              fontWeight: FontWeight.w900,
+            ),
           ),
         ),
       ),

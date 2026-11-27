@@ -24,6 +24,7 @@ class EngineEvaluation {
     required this.bestMove,
     required this.variation,
     required this.depth,
+    this.alternativeLines = const [],
     this.isTerminalMate = false,
   });
 
@@ -35,6 +36,7 @@ class EngineEvaluation {
   final String? bestMove;
   final List<String> variation;
   final int depth;
+  final List<EngineVariation> alternativeLines;
   final bool isTerminalMate;
 
   String get display {
@@ -47,6 +49,35 @@ class EngineEvaluation {
       final signedMoves = rawScore;
       final side = signedMoves >= 0 ? '+' : '-';
       return 'M$side${signedMoves.abs()}';
+    }
+    final pawns = whiteCentipawns / 100;
+    return '${pawns >= 0 ? '+' : ''}${pawns.toStringAsFixed(2)}';
+  }
+}
+
+class EngineVariation {
+  const EngineVariation({
+    required this.rank,
+    required this.whiteCentipawns,
+    required this.rawScore,
+    required this.isMate,
+    required this.bestMove,
+    required this.moves,
+    required this.depth,
+  });
+
+  final int rank;
+  final int whiteCentipawns;
+  final int rawScore;
+  final bool isMate;
+  final String? bestMove;
+  final List<String> moves;
+  final int depth;
+
+  String get display {
+    if (isMate) {
+      final sign = rawScore >= 0 ? '+' : '-';
+      return 'M$sign${rawScore.abs()}';
     }
     final pawns = whiteCentipawns / 100;
     return '${pawns >= 0 ? '+' : ''}${pawns.toStringAsFixed(2)}';

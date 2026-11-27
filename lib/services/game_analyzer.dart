@@ -17,6 +17,7 @@ class GameAnalyzer {
   Future<AnalysisReport> analyze(
     ChessGame game, {
     required int moveTimeMs,
+    int multiPv = 1,
     void Function(int completed, int total)? onProgress,
   }) async {
     final stopwatch = Stopwatch()..start();
@@ -26,7 +27,7 @@ class GameAnalyzer {
     final evaluations = <EngineEvaluation>[];
 
     try {
-      await engine.start();
+      await engine.start(multiPv: multiPv);
       final total = game.positions.length;
       for (var index = 0; index < total; index++) {
         if (_cancelled) throw const AnalysisCancelledException();
@@ -43,13 +44,15 @@ class GameAnalyzer {
         final move = game.moves[index];
         final before = evaluations[index];
         final after = evaluations[index + 1];
-        final rawLoss = move.isWhite
-            ? before.whiteCentipawns - after.whiteCentipawns
-            : after.whiteCentipawns - before.whiteCentipawns;
+        final rawLoss =
+            move.isWhite
+                ? before.whiteCentipawns - after.whiteCentipawns
+                : after.whiteCentipawns - before.whiteCentipawns;
         final loss = math.max(0, rawLoss).toInt();
         final isBest = before.bestMove?.toLowerCase() == move.uci.toLowerCase();
         final quality = _quality(loss, isBest);
-        final estimate = (100 * math.exp(-loss / 360)).round().clamp(0, 100).toInt();
+        final estimate =
+            (100 * math.exp(-loss / 360)).round().clamp(0, 100).toInt();
 
         moveAnalyses.add(
           MoveAnalysis(
@@ -73,7 +76,11 @@ class GameAnalyzer {
       );
     } catch (error, stackTrace) {
       if (error is! AnalysisCancelledException) {
-        developer.log('Game analysis failed', error: error, stackTrace: stackTrace);
+        developer.log(
+          'Game analysis failed',
+          error: error,
+          stackTrace: stackTrace,
+        );
       }
       rethrow;
     } finally {

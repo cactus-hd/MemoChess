@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import '../models/coach.dart';
 import '../models/game_analysis.dart';
 import '../services/coach_commentary.dart';
 import '../services/game_analyzer.dart';
+import '../services/review_sound_service.dart';
 import '../widgets/chess_board.dart';
 import '../widgets/evaluation_graph.dart';
 
@@ -17,11 +19,13 @@ class ReviewScreen extends StatefulWidget {
     required this.game,
     required this.coach,
     required this.moveTimeMs,
+    this.multiPv = 1,
   });
 
   final ChessGame game;
   final Coach coach;
   final int moveTimeMs;
+  final int multiPv;
 
   @override
   State<ReviewScreen> createState() => _ReviewScreenState();
@@ -34,9 +38,19 @@ class _ReviewScreenState extends State<ReviewScreen> {
   int _completed = 0;
   int _selectedPly = 0;
   int _selectedTab = 0;
+  int _selectedLineRank = 1;
+  late int _multiPv = widget.multiPv;
   String _boardAsset = 'assets/boards/green.png';
   String _pieceSet = 'classic';
+  bool _flipped = false;
+  bool _soundEnabled = true;
+  bool _isPlaying = false;
+  int _playbackSpeed = 1;
+  String? _animationFromFen;
+  String? _animationMove;
+  Timer? _replayTimer;
   GameAnalyzer? _activeAnalyzer;
+  final ReviewSoundService _soundService = ReviewSoundService();
 
   @override
   void initState() {
@@ -46,19 +60,27 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   @override
   void dispose() {
+    _replayTimer?.cancel();
     _activeAnalyzer?.cancel();
+    unawaited(_soundService.dispose());
     super.dispose();
   }
 
-  Future<void> _runAnalysis() async {
+  Future<void> _runAnalysis({int? multiPv}) async {
     if (!mounted) return;
     setState(() {
+      if (multiPv != null) _multiPv = multiPv;
       _loading = true;
       _error = null;
       _report = null;
       _completed = 0;
       _selectedPly = 0;
+      _isPlaying = false;
+      _animationFromFen = null;
+      _animationMove = null;
+      _selectedLineRank = 1;
     });
+    _stopReplay();
 
     final analyzer = GameAnalyzer();
     _activeAnalyzer = analyzer;
@@ -66,6 +88,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       final report = await analyzer.analyze(
         widget.game,
         moveTimeMs: widget.moveTimeMs,
+        multiPv: _multiPv,
         onProgress: (completed, total) {
           if (!mounted) return;
           setState(() => _completed = completed);
@@ -89,9 +112,97 @@ class _ReviewScreenState extends State<ReviewScreen> {
   }
 
   void _selectPly(int ply) {
-    setState(
-      () => _selectedPly = ply.clamp(0, widget.game.moves.length).toInt(),
+    final nextPly = ply.clamp(0, widget.game.moves.length).toInt();
+    if (nextPly == _selectedPly) return;
+    final previousPly = _selectedPly;
+    final step = nextPly - previousPly;
+    String? animationMove;
+    String? fromFen;
+    if (step == 1) {
+      fromFen = widget.game.positions[previousPly];
+      animationMove = widget.game.moves[previousPly].uci;
+      _playMoveSound(widget.game.moves[previousPly].san);
+      if (nextPly == widget.game.moves.length &&
+          widget.game.result.isNotEmpty &&
+          widget.game.result != '*') {
+        Future<void>.delayed(const Duration(milliseconds: 300), () {
+          if (mounted && _soundEnabled) {
+            unawaited(_soundService.play('game-end'));
+          }
+        });
+      }
+    } else if (step == -1) {
+      fromFen = widget.game.positions[previousPly];
+      final move = widget.game.moves[nextPly].uci;
+      if (move.length >= 4) {
+        animationMove = '${move.substring(2, 4)}${move.substring(0, 2)}';
+      }
+    }
+    setState(() {
+      _selectedPly = nextPly;
+      _animationFromFen = fromFen;
+      _animationMove = animationMove;
+      _selectedLineRank = 1;
+    });
+    if (_isPlaying && nextPly >= widget.game.moves.length) {
+      _stopReplay();
+    }
+  }
+
+  void _playMoveSound(String san) {
+    if (!_soundEnabled) return;
+    final move = san.toLowerCase();
+    final sound =
+        move.contains('+') || move.contains('#')
+            ? 'move-check'
+            : move.contains('=')
+            ? 'promote'
+            : move.startsWith('o-o')
+            ? 'castle'
+            : move.contains('x')
+            ? 'capture'
+            : widget.game.moves[_selectedPly].isWhite
+            ? 'move-self'
+            : 'move-opponent';
+    unawaited(_soundService.play(sound));
+  }
+
+  void _toggleReplay() {
+    if (_isPlaying) {
+      _stopReplay();
+      return;
+    }
+    if (_selectedPly >= widget.game.moves.length) _selectPly(0);
+    setState(() => _isPlaying = true);
+    final intervals = [1100, 650, 350];
+    _replayTimer = Timer.periodic(
+      Duration(milliseconds: intervals[_playbackSpeed]),
+      (_) {
+        if (!mounted) {
+          _stopReplay();
+          return;
+        }
+        if (_selectedPly >= widget.game.moves.length) {
+          _stopReplay();
+          return;
+        }
+        _selectPly(_selectedPly + 1);
+      },
     );
+  }
+
+  void _stopReplay() {
+    _replayTimer?.cancel();
+    _replayTimer = null;
+    if (_isPlaying && mounted) setState(() => _isPlaying = false);
+  }
+
+  void _cyclePlaybackSpeed() {
+    setState(() => _playbackSpeed = (_playbackSpeed + 1) % 3);
+    if (_isPlaying) {
+      _stopReplay();
+      _toggleReplay();
+    }
   }
 
   @override
@@ -104,9 +215,24 @@ class _ReviewScreenState extends State<ReviewScreen> {
         ),
         actions: [
           PopupMenuButton<String>(
-            tooltip: 'Board settings',
+            tooltip: 'Review settings',
             icon: const Icon(Icons.tune_rounded),
             onSelected: (value) {
+              if (value == 'flip') {
+                setState(() => _flipped = !_flipped);
+                return;
+              }
+              if (value == 'sound') {
+                setState(() => _soundEnabled = !_soundEnabled);
+                return;
+              }
+              if (value.startsWith('lines:')) {
+                final lines = int.tryParse(value.substring(6));
+                if (lines != null && lines != _multiPv) {
+                  _runAnalysis(multiPv: lines);
+                }
+                return;
+              }
               setState(() {
                 if (value == 'walnut' || value == 'green' || value == 'blue') {
                   _boardAsset = 'assets/boards/$value.png';
@@ -116,16 +242,39 @@ class _ReviewScreenState extends State<ReviewScreen> {
               });
             },
             itemBuilder:
-                (_) => const [
+                (_) => [
                   PopupMenuItem(value: 'green', child: Text('Green board')),
                   PopupMenuItem(value: 'walnut', child: Text('Walnut board')),
                   PopupMenuItem(value: 'blue', child: Text('Blue board')),
-                  PopupMenuDivider(),
-                  PopupMenuItem(
+                  const PopupMenuDivider(),
+                  const PopupMenuItem(
                     value: 'classic',
                     child: Text('Classic pieces'),
                   ),
-                  PopupMenuItem(value: '8qetl', child: Text('Pixel pieces')),
+                  const PopupMenuItem(
+                    value: '8qetl',
+                    child: Text('Pixel pieces'),
+                  ),
+                  const PopupMenuDivider(),
+                  CheckedPopupMenuItem(
+                    value: 'flip',
+                    checked: _flipped,
+                    child: const Text('Flip board'),
+                  ),
+                  CheckedPopupMenuItem(
+                    value: 'sound',
+                    checked: _soundEnabled,
+                    child: const Text('Move sounds'),
+                  ),
+                  const PopupMenuDivider(),
+                  for (var lines = 1; lines <= 3; lines++)
+                    CheckedPopupMenuItem(
+                      value: 'lines:$lines',
+                      checked: _multiPv == lines,
+                      child: Text(
+                        'Analyze $lines ${lines == 1 ? 'line' : 'lines'}',
+                      ),
+                    ),
                 ],
           ),
           const SizedBox(width: 4),
@@ -407,20 +556,23 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   children: [
                     _evaluationBar(evaluation.whiteCentipawns, side),
                     const SizedBox(width: 8),
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 220),
-                      switchInCurve: Curves.easeOutCubic,
-                      switchOutCurve: Curves.easeInCubic,
-                      child: SizedBox(
-                        key: ValueKey(_selectedPly),
-                        width: side,
-                        child: ChessBoard(
-                          fen: widget.game.positions[_selectedPly],
-                          boardAsset: _boardAsset,
-                          pieceSet: _pieceSet,
-                          lastMove: selectedMove?.move.uci,
-                          suggestedMove: evaluation.bestMove,
-                        ),
+                    SizedBox(
+                      width: side,
+                      child: ChessBoard(
+                        fen: widget.game.positions[_selectedPly],
+                        boardAsset: _boardAsset,
+                        pieceSet: _pieceSet,
+                        lastMove: selectedMove?.move.uci,
+                        suggestedMove:
+                            _selectedEngineLine(
+                              selectedMove,
+                              evaluation,
+                            )?.bestMove ??
+                            selectedMove?.before.bestMove ??
+                            evaluation.bestMove,
+                        transitionFromFen: _animationFromFen,
+                        animatedMove: _animationMove,
+                        flipped: _flipped,
                       ),
                     ),
                   ],
@@ -492,6 +644,28 @@ class _ReviewScreenState extends State<ReviewScreen> {
           ),
         ),
         _iconButton(
+          _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+          _toggleReplay,
+          _isPlaying ? 'Pause replay' : 'Play replay',
+          disabled: widget.game.moves.isEmpty,
+        ),
+        const SizedBox(width: 4),
+        SizedBox(
+          width: 36,
+          height: 36,
+          child: IconButton.filledTonal(
+            tooltip: 'Replay speed: ${['0.5×', '1×', '2×'][_playbackSpeed]}',
+            onPressed: _cyclePlaybackSpeed,
+            padding: EdgeInsets.zero,
+            visualDensity: VisualDensity.compact,
+            icon: Text(
+              ['0.5×', '1×', '2×'][_playbackSpeed],
+              style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900),
+            ),
+          ),
+        ),
+        const SizedBox(width: 4),
+        _iconButton(
           Icons.first_page_rounded,
           () => _selectPly(0),
           'First move',
@@ -542,7 +716,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
   }
 
   Widget _insightsPanel(AnalysisReport report, MoveAnalysis? selectedMove) {
-    const tabs = ['Summary', 'Moves', 'Coach'];
+    const tabs = ['Summary', 'Moves', 'Coach', 'Engine'];
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
@@ -600,6 +774,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   child: switch (_selectedTab) {
                     1 => _movesPanel(report),
                     2 => _coachPanel(report, selectedMove),
+                    3 => _enginePanel(
+                      selectedMove?.before ?? report.evaluations[_selectedPly],
+                    ),
                     _ => _summaryPanel(report),
                   },
                 ),
@@ -608,6 +785,151 @@ class _ReviewScreenState extends State<ReviewScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  EngineVariation? _selectedEngineLine(
+    MoveAnalysis? selectedMove,
+    EngineEvaluation evaluation,
+  ) {
+    final source = selectedMove?.before ?? evaluation;
+    for (final line in source.alternativeLines) {
+      if (line.rank == _selectedLineRank) return line;
+    }
+    return source.alternativeLines.isEmpty
+        ? null
+        : source.alternativeLines.first;
+  }
+
+  Widget _enginePanel(EngineEvaluation evaluation) {
+    final lines = evaluation.alternativeLines;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.memory_rounded, color: AppColors.accent, size: 16),
+            const SizedBox(width: 6),
+            const Text(
+              'Engine lines',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900),
+            ),
+            const Spacer(),
+            Text(
+              '${lines.length} lines  ·  depth ${evaluation.depth}',
+              style: const TextStyle(
+                color: AppColors.muted,
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child:
+              lines.isEmpty
+                  ? const Center(
+                    child: Text(
+                      'No engine variations are available for this position.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppColors.muted, fontSize: 11),
+                    ),
+                  )
+                  : ListView.separated(
+                    itemCount: lines.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 6),
+                    itemBuilder: (context, index) {
+                      final line = lines[index];
+                      final selected = line.rank == _selectedLineRank;
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(11),
+                        onTap: () {
+                          setState(() => _selectedLineRank = line.rank);
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 150),
+                          padding: const EdgeInsets.all(9),
+                          decoration: BoxDecoration(
+                            color:
+                                selected
+                                    ? AppColors.accent.withValues(alpha: 0.12)
+                                    : AppColors.background,
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(
+                              color:
+                                  selected
+                                      ? AppColors.accent.withValues(alpha: 0.6)
+                                      : AppColors.border,
+                            ),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: 23,
+                                height: 23,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceRaised,
+                                  borderRadius: BorderRadius.circular(7),
+                                ),
+                                child: Text(
+                                  '${line.rank}',
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      line.moves.take(8).join('  '),
+                                      textDirection: TextDirection.ltr,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontFamily: 'monospace',
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Depth ${line.depth}  ·  ${line.moves.length} half-moves',
+                                      style: const TextStyle(
+                                        color: AppColors.muted,
+                                        fontSize: 8,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 7),
+                              Text(
+                                line.display,
+                                textDirection: TextDirection.ltr,
+                                style: TextStyle(
+                                  color:
+                                      line.whiteCentipawns >= 0
+                                          ? AppColors.accent
+                                          : AppColors.warning,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+        ),
+      ],
     );
   }
 
