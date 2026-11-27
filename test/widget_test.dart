@@ -9,8 +9,12 @@ void main() {
 
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.locale, const Locale('en'));
-    expect(find.text('Every game has a lesson.'), findsOneWidget);
+    expect(find.text('Make your next move better.'), findsOneWidget);
     expect(find.text('Review a game'), findsOneWidget);
+    expect(
+      find.image(const AssetImage('assets/pieces/main/wk.png')),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.text('Review a game'));
@@ -31,7 +35,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Bob the Parrot'), findsOneWidget);
-    await tester.tap(find.textContaining('YOUR COACH'));
+    await tester.tap(find.byTooltip('Change coach'));
     await tester.pumpAndSettle();
 
     expect(find.text('Choose your coach'), findsOneWidget);

@@ -3,11 +3,15 @@ import 'dart:math' as math;
 import 'chess_game.dart';
 
 enum MoveQuality {
+  book('Book', 'book'),
+  brilliant('Brilliant', 'brilliant'),
+  great('Great', 'great'),
   best('Best', 'best'),
   excellent('Excellent', 'excellent'),
   good('Good', 'good'),
   inaccuracy('Inaccuracy', 'inaccuracy'),
   mistake('Mistake', 'mistake'),
+  miss('Miss', 'miss'),
   blunder('Blunder', 'blunder');
 
   const MoveQuality(this.englishLabel, this.assetName);
@@ -20,13 +24,25 @@ enum MoveQuality {
   static MoveQuality fromWinChanceShift({
     required bool hasBetterMove,
     required bool isBestMove,
+    bool isBookMove = false,
+    bool isBrilliantMove = false,
+    bool isGreatMove = false,
+    bool isMiss = false,
     required double before,
     required double after,
   }) {
+    if (isBookMove) return MoveQuality.book;
+    if (isBrilliantMove) return MoveQuality.brilliant;
+    if (isGreatMove) return MoveQuality.great;
+
+    final shift = before - after;
+    if (isMiss && hasBetterMove && !isBestMove && shift >= 0.05) {
+      return MoveQuality.miss;
+    }
     if (!hasBetterMove) return MoveQuality.good;
     if (isBestMove) return MoveQuality.best;
 
-    final shift = before - after;
+    if (shift < 0.02) return MoveQuality.excellent;
     if (shift < 0.05 || (before >= 0.5 && after >= 0.5)) {
       return MoveQuality.good;
     }
@@ -75,14 +91,7 @@ class EngineEvaluation {
   }
 
   double winningChances(bool forWhite) {
-    final score =
-        isMate
-            ? (21 - math.min(10, rawScore.abs())) *
-                100 *
-                (rawScore >= 0 ? 1 : -1)
-            : whiteCentipawns.clamp(-1000, 1000);
-    final whiteChances = 2 / (1 + math.exp(-0.00368208 * score)) - 1;
-    return forWhite ? whiteChances : -whiteChances;
+    return _winningChances(whiteCentipawns, rawScore, isMate, forWhite);
   }
 }
 
@@ -113,6 +122,24 @@ class EngineVariation {
     final pawns = whiteCentipawns / 100;
     return '${pawns >= 0 ? '+' : ''}${pawns.toStringAsFixed(2)}';
   }
+
+  double winningChances(bool forWhite) {
+    return _winningChances(whiteCentipawns, rawScore, isMate, forWhite);
+  }
+}
+
+double _winningChances(
+  int whiteCentipawns,
+  int rawScore,
+  bool isMate,
+  bool forWhite,
+) {
+  final score =
+      isMate
+          ? (21 - math.min(10, rawScore.abs())) * 100 * (rawScore >= 0 ? 1 : -1)
+          : whiteCentipawns.clamp(-1000, 1000);
+  final whiteChances = 2 / (1 + math.exp(-0.00368208 * score)) - 1;
+  return forWhite ? whiteChances : -whiteChances;
 }
 
 class MoveAnalysis {
@@ -168,8 +195,16 @@ class AnalysisReport {
   int get whiteAccuracy => _averageAccuracy(whiteMoves);
   int get blackAccuracy => _averageAccuracy(blackMoves);
 
+  int get bookMoves =>
+      moveAnalyses.where((m) => m.quality == MoveQuality.book).length;
+  int get brilliantMoves =>
+      moveAnalyses.where((m) => m.quality == MoveQuality.brilliant).length;
+  int get greatMoves =>
+      moveAnalyses.where((m) => m.quality == MoveQuality.great).length;
   int get blunders =>
       moveAnalyses.where((m) => m.quality == MoveQuality.blunder).length;
+  int get misses =>
+      moveAnalyses.where((m) => m.quality == MoveQuality.miss).length;
   int get mistakes =>
       moveAnalyses.where((m) => m.quality == MoveQuality.mistake).length;
   int get inaccuracies =>

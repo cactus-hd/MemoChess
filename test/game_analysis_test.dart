@@ -1,5 +1,6 @@
 import 'package:chessmemo/models/chess_game.dart';
 import 'package:chessmemo/models/game_analysis.dart';
+import 'package:chessmemo/services/opening_book.dart';
 import 'package:chessmemo/services/pgn_parser.dart';
 import 'package:chessmemo/widgets/game_mode_badge.dart';
 import 'package:flutter/material.dart';
@@ -91,6 +92,32 @@ void main() {
         );
       },
     );
+
+    test('recognizes special ratings and missed wins', () {
+      MoveQuality classify({
+        bool isBookMove = false,
+        bool isBrilliantMove = false,
+        bool isGreatMove = false,
+        bool isMiss = false,
+        double before = 0.2,
+        double after = 0.1,
+      }) => MoveQuality.fromWinChanceShift(
+        hasBetterMove: true,
+        isBestMove: false,
+        isBookMove: isBookMove,
+        isBrilliantMove: isBrilliantMove,
+        isGreatMove: isGreatMove,
+        isMiss: isMiss,
+        before: before,
+        after: after,
+      );
+
+      expect(classify(isBookMove: true), MoveQuality.book);
+      expect(classify(isBrilliantMove: true), MoveQuality.brilliant);
+      expect(classify(isGreatMove: true), MoveQuality.great);
+      expect(classify(isMiss: true, before: 0.8, after: 0.4), MoveQuality.miss);
+      expect(classify(before: 0.4, after: 0.39), MoveQuality.excellent);
+    });
   });
 
   test('converts engine evaluations to side-to-move winning chances', () {
@@ -164,5 +191,16 @@ void main() {
       expect(find.text('Unknown mode'), findsOneWidget);
       expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
     });
+  });
+
+  test('opening book only rates known opening continuations', () {
+    const book = OpeningBook();
+    const theory = ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5'];
+    const offbook = ['e4', 'e5', 'a3'];
+
+    expect(book.isBookMove(theory, 0), isTrue);
+    expect(book.isBookMove(theory, 4), isTrue);
+    expect(book.isBookMove(offbook, 2), isFalse);
+    expect(book.isBookMove(theory, 5), isFalse);
   });
 }

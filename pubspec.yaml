@@ -29,5 +29,6 @@ flutter:
     - assets/sounds/
     - assets/pieces/classic/
     - assets/pieces/8qetl/
+    - assets/pieces/main/
     - assets/move_ratings/
     - assets/game_modes/

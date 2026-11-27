@@ -41,6 +41,12 @@ class CoachCommentary {
     final move = analysis.move.san;
     final recommendation = analysis.bestMoveSan;
     final observation = switch (analysis.quality) {
+      MoveQuality.book =>
+        '$move followed a recognized opening-book continuation.',
+      MoveQuality.brilliant =>
+        '$move was a sound sacrifice confirmed by the engine’s best line.',
+      MoveQuality.great =>
+        '$move was a standout choice in a critical position.',
       MoveQuality.best =>
         '$move matched the engine’s top choice and kept your position on track.',
       MoveQuality.excellent =>
@@ -55,6 +61,7 @@ class CoachCommentary {
         '$move let the position slip; this is a useful moment to look at again.',
       MoveQuality.mistake =>
         '$move gave your opponent a much better chance to turn the game.',
+      MoveQuality.miss => '$move missed a chance to keep a winning position.',
       MoveQuality.blunder =>
         '$move changed the game sharply and gave away a major advantage.',
     };
@@ -105,6 +112,9 @@ class CoachCommentary {
     String? recommendation,
   ) {
     final isPositive =
+        quality == MoveQuality.book ||
+        quality == MoveQuality.brilliant ||
+        quality == MoveQuality.great ||
         quality == MoveQuality.best ||
         quality == MoveQuality.excellent ||
         quality == MoveQuality.good;

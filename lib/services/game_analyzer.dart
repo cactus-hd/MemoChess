@@ -5,9 +5,13 @@ import 'package:dartchess/dartchess.dart';
 
 import '../models/chess_game.dart';
 import '../models/game_analysis.dart';
+import 'opening_book.dart';
 import 'stockfish_service.dart';
 
 class GameAnalyzer {
+  static const _standardStartFen =
+      'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
   StockfishService? _engine;
   bool _cancelled = false;
 
@@ -42,6 +46,8 @@ class GameAnalyzer {
       }
 
       final moveAnalyses = <MoveAnalysis>[];
+      final sans = game.moves.map((move) => move.san).toList(growable: false);
+      const openingBook = OpeningBook();
       for (var index = 0; index < game.moves.length; index++) {
         final move = game.moves[index];
         final before = evaluations[index];
@@ -57,15 +63,32 @@ class GameAnalyzer {
             bestMove.toLowerCase() == move.uci.toLowerCase();
         final winningChancesBefore = before.winningChances(move.isWhite);
         final winningChancesAfter = after.winningChances(move.isWhite);
-        final quality = MoveQuality.fromWinChanceShift(
-          hasBetterMove: bestMove != null,
-          isBestMove: isBest,
-          before: winningChancesBefore,
-          after: winningChancesAfter,
-        );
         final winningChancesLoss = math
             .max(0.0, winningChancesBefore - winningChancesAfter)
             .clamp(0.0, 2.0);
+        final isBookMove =
+            game.initialFen == _standardStartFen &&
+            winningChancesLoss < 0.11 &&
+            openingBook.isBookMove(sans, index);
+        final isBrilliantMove =
+            isBest &&
+            winningChancesLoss < 0.02 &&
+            _isConfirmedSacrifice(move, after);
+        final isGreatMove =
+            isBest &&
+            winningChancesLoss < 0.05 &&
+            _isGreatMove(before, after, move.isWhite);
+        final isMiss = winningChancesBefore >= 0.5 && winningChancesAfter < 0.5;
+        final quality = MoveQuality.fromWinChanceShift(
+          hasBetterMove: bestMove != null,
+          isBestMove: isBest,
+          isBookMove: isBookMove,
+          isBrilliantMove: isBrilliantMove,
+          isGreatMove: isGreatMove,
+          isMiss: isMiss,
+          before: winningChancesBefore,
+          after: winningChancesAfter,
+        );
         final estimate =
             (100 * (1 - winningChancesLoss / 2)).round().clamp(0, 100).toInt();
         final bestMoveLine = _toSanLine(
@@ -109,6 +132,54 @@ class GameAnalyzer {
       await engine.dispose();
       if (identical(_engine, engine)) _engine = null;
     }
+  }
+
+  bool _isGreatMove(
+    EngineEvaluation before,
+    EngineEvaluation after,
+    bool isWhite,
+  ) {
+    final beforeChances = before.winningChances(isWhite);
+    final afterChances = after.winningChances(isWhite);
+    if (beforeChances <= -0.3 && afterChances >= -0.1) return true;
+
+    for (final line in before.alternativeLines) {
+      if (line.rank == 2) {
+        return beforeChances - line.winningChances(isWhite) >= 0.12;
+      }
+    }
+    return false;
+  }
+
+  bool _isConfirmedSacrifice(ChessMove move, EngineEvaluation reply) {
+    if (reply.variation.isEmpty) return false;
+    try {
+      final materialBefore = _materialBalance(move.fenBefore, move.isWhite);
+      Position position = Chess.fromSetup(Setup.parseFen(move.fenAfter));
+      for (final uci in reply.variation.take(2)) {
+        final engineMove = Move.parse(uci);
+        if (engineMove == null || !position.isLegal(engineMove)) return false;
+        position = position.makeSan(engineMove).$1;
+      }
+      final materialAfter = _materialBalance(position.fen, move.isWhite);
+      return materialBefore - materialAfter >= 300;
+    } on FormatException {
+      return false;
+    } on StateError {
+      return false;
+    }
+  }
+
+  int _materialBalance(String fen, bool forWhite) {
+    const pieceValues = {'p': 100, 'n': 320, 'b': 330, 'r': 500, 'q': 900};
+    var balance = 0;
+    for (final piece in fen.split(RegExp(r'\s+')).first.split('')) {
+      if (int.tryParse(piece) != null || piece == '/') continue;
+      final value = pieceValues[piece.toLowerCase()] ?? 0;
+      final isWhite = piece == piece.toUpperCase();
+      balance += isWhite == forWhite ? value : -value;
+    }
+    return balance;
   }
 
   List<String> _toSanLine(String fen, List<String> uciMoves) {

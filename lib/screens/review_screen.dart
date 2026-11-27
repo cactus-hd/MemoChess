@@ -44,7 +44,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
   final ValueNotifier<int> _selectedPlyListenable = ValueNotifier(0);
   late int _multiPv = widget.multiPv;
   String _boardAsset = 'assets/boards/green.png';
-  String _pieceSet = 'classic';
+  String _pieceSet = 'main';
   bool _flipped = false;
   bool _soundEnabled = true;
   bool _isPlaying = false;
@@ -259,7 +259,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
               setState(() {
                 if (value == 'walnut' || value == 'green' || value == 'blue') {
                   _boardAsset = 'assets/boards/$value.png';
-                } else if (value == 'classic' || value == '8qetl') {
+                } else if (value == 'main' ||
+                    value == 'classic' ||
+                    value == '8qetl') {
                   _pieceSet = value;
                 }
               });
@@ -270,6 +272,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   PopupMenuItem(value: 'walnut', child: Text('Walnut board')),
                   PopupMenuItem(value: 'blue', child: Text('Blue board')),
                   const PopupMenuDivider(),
+                  const PopupMenuItem(
+                    value: 'main',
+                    child: Text('Main pieces'),
+                  ),
                   const PopupMenuItem(
                     value: 'classic',
                     child: Text('Classic pieces'),
@@ -748,22 +754,30 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   String _qualityJudgement(MoveQuality quality) {
     return switch (quality) {
+      MoveQuality.book => 'is a book move',
+      MoveQuality.brilliant => 'is brilliant',
+      MoveQuality.great => 'is a great move',
       MoveQuality.best => 'is best',
       MoveQuality.excellent => 'is excellent',
       MoveQuality.good => 'is good',
       MoveQuality.inaccuracy => 'is an inaccuracy',
       MoveQuality.mistake => 'is a mistake',
+      MoveQuality.miss => 'is a missed win',
       MoveQuality.blunder => 'is a blunder',
     };
   }
 
   Color _qualityColor(MoveQuality quality) {
     return switch (quality) {
+      MoveQuality.book => AppColors.blue,
+      MoveQuality.brilliant => AppColors.purple,
+      MoveQuality.great => AppColors.accent,
       MoveQuality.best => const Color(0xFF5F7F1F),
       MoveQuality.excellent => const Color(0xFF267547),
       MoveQuality.good => const Color(0xFF25689A),
       MoveQuality.inaccuracy => const Color(0xFF98620D),
       MoveQuality.mistake => const Color(0xFFAC4D17),
+      MoveQuality.miss => AppColors.warning,
       MoveQuality.blunder => const Color(0xFFC43643),
     };
   }

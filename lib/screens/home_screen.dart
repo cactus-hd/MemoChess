@@ -351,70 +351,67 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 620),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
-              child: Column(
-                children: [
-                  _topBar(),
-                  const SizedBox(height: 14),
-                  Expanded(
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 0.94, end: 1),
-                      duration: const Duration(milliseconds: 520),
-                      curve: Curves.easeOutCubic,
-                      builder:
-                          (context, scale, child) => Opacity(
-                            opacity:
-                                ((scale - 0.94) / 0.06).clamp(0, 1).toDouble(),
-                            child: Transform.scale(scale: scale, child: child),
-                          ),
-                      child: _hero(),
-                    ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxHeight < 700;
+                return Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    compact ? 12 : 18,
+                    20,
+                    compact ? 12 : 18,
                   ),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: _openImport,
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text('Review a game'),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        _pgnController.text = _samplePgn;
-                        _analyse();
-                      },
-                      icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                      label: const Text('Explore a sample game'),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Icon(
-                        Icons.shield_outlined,
-                        color: AppColors.accent,
-                        size: 14,
+                      _topBar(),
+                      SizedBox(height: compact ? 18 : 26),
+                      const Text(
+                        'Make your next move better.',
+                        style: TextStyle(
+                          fontSize: 25,
+                          height: 1.1,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
-                      SizedBox(width: 6),
-                      Text(
-                        'PRIVATE BY DESIGN  ·  POWERED BY STOCKFISH',
+                      const SizedBox(height: 7),
+                      const Text(
+                        'Import a PGN and focus on the moments that mattered.',
                         style: TextStyle(
                           color: AppColors.muted,
-                          fontSize: 9,
-                          letterSpacing: 1,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                          height: 1.4,
                         ),
+                      ),
+                      const SizedBox(height: 14),
+                      Expanded(child: _boardPreview()),
+                      SizedBox(height: compact ? 10 : 15),
+                      _coachCard(),
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        onPressed: _openImport,
+                        icon: const Icon(Icons.file_upload_outlined),
+                        label: const Text('Review a game'),
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          _pgnController.text = _samplePgn;
+                          _analyse();
+                        },
+                        icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                        label: const Text('Explore a sample game'),
+                      ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        'Stockfish analysis runs on your device.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppColors.muted, fontSize: 10),
                       ),
                     ],
                   ),
-                ],
-              ),
+                );
+              },
             ),
           ),
         ),
@@ -425,8 +422,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _topBar() {
     return Row(
       children: [
-        Image.asset('assets/logo.png', width: 42, height: 42),
-        const SizedBox(width: 10),
+        Image.asset('assets/logo.png', width: 38, height: 38),
+        const SizedBox(width: 9),
         const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -435,31 +432,35 @@ class _HomeScreenState extends State<HomeScreen> {
               style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
             ),
             Text(
-              'GAME REVIEW, MADE CLEAR',
+              'Chess, reviewed clearly',
               style: TextStyle(
                 color: AppColors.muted,
-                fontSize: 8,
-                letterSpacing: 1.3,
-                fontWeight: FontWeight.w700,
+                fontSize: 10,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ],
         ),
         const Spacer(),
-        Material(
-          color: AppColors.surface,
-          shape: const CircleBorder(side: BorderSide(color: AppColors.border)),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: _changeCoach,
-            child: Padding(
-              padding: const EdgeInsets.all(5),
-              child: CircleAvatar(
-                radius: 19,
-                backgroundColor: _coach.color.withValues(alpha: 0.14),
-                child: Image.asset(
-                  _coach.asset,
-                  filterQuality: FilterQuality.none,
+        Tooltip(
+          message: 'Change coach',
+          child: Material(
+            color: AppColors.surface,
+            shape: const CircleBorder(
+              side: BorderSide(color: AppColors.border),
+            ),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: _changeCoach,
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: CircleAvatar(
+                  radius: 18,
+                  backgroundColor: _coach.color.withValues(alpha: 0.14),
+                  child: Image.asset(
+                    _coach.asset,
+                    filterQuality: FilterQuality.none,
+                  ),
                 ),
               ),
             ),
@@ -469,179 +470,77 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _hero() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF27342A), Color(0xFF1B2225), Color(0xFF182027)],
-        ),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.circle, size: 7, color: AppColors.accent),
-              const SizedBox(width: 7),
-              const Text(
-                'OFFLINE CHESS ANALYSIS',
-                style: TextStyle(
-                  color: AppColors.accent,
-                  fontSize: 9,
-                  letterSpacing: 1.4,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Every game has a lesson.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
-          ),
-          const SizedBox(height: 5),
-          const Text(
-            'Find the turning points. Understand the why.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.muted, fontSize: 12),
-          ),
-          const SizedBox(height: 15),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final side =
-                    math
-                        .min(constraints.maxWidth * 0.72, constraints.maxHeight)
-                        .clamp(150.0, 300.0)
-                        .toDouble();
-                return Center(
-                  child: Container(
-                    width: side,
-                    decoration: BoxDecoration(
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.accent.withValues(alpha: 0.12),
-                          blurRadius: 28,
-                          spreadRadius: 2,
-                        ),
-                      ],
-                    ),
-                    child: const ChessBoard(
-                      fen:
-                          'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
-                      boardAsset: 'assets/boards/green.png',
-                      pieceSet: 'classic',
-                      showCoordinates: false,
-                    ),
-                  ),
-                );
-              },
+  Widget _boardPreview() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final side =
+            math
+                .min(math.min(constraints.maxWidth, constraints.maxHeight), 360)
+                .toDouble();
+        return Center(
+          child: SizedBox.square(
+            dimension: side,
+            child: const ChessBoard(
+              fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+              boardAsset: 'assets/boards/green.png',
+              pieceSet: 'main',
+              showCoordinates: false,
             ),
           ),
-          const SizedBox(height: 13),
-          Material(
-            color: AppColors.background.withValues(alpha: 0.72),
-            borderRadius: BorderRadius.circular(14),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: _changeCoach,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 7,
+        );
+      },
+    );
+  }
+
+  Widget _coachCard() {
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: _changeCoach,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 18,
+                backgroundColor: _coach.color.withValues(alpha: 0.14),
+                child: Image.asset(
+                  _coach.asset,
+                  filterQuality: FilterQuality.none,
                 ),
-                child: Row(
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    CircleAvatar(
-                      radius: 17,
-                      backgroundColor: _coach.color.withValues(alpha: 0.15),
-                      child: Image.asset(
-                        _coach.asset,
-                        filterQuality: FilterQuality.none,
+                    Text(
+                      _coach.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'YOUR COACH  ·  ${_coach.title.toUpperCase()}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: _coach.color,
-                              fontSize: 8,
-                              letterSpacing: 0.8,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _coach.name,
-                            style: const TextStyle(
-                              color: AppColors.text,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      size: 20,
-                      color: AppColors.muted,
+                    const SizedBox(height: 2),
+                    Text(
+                      _coach.title,
+                      style: TextStyle(color: _coach.color, fontSize: 10),
                     ),
                   ],
                 ),
               ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _featureChip(Icons.bolt_rounded, 'Fast'),
-              const SizedBox(width: 7),
-              _featureChip(Icons.wifi_off_rounded, 'Offline'),
-              const SizedBox(width: 7),
-              _featureChip(Icons.lock_outline_rounded, 'Private'),
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: AppColors.muted,
+              ),
             ],
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _featureChip(IconData icon, String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.background.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 13, color: AppColors.accent),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.text,
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

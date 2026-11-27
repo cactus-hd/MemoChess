@@ -16,7 +16,7 @@ void main() {
                 fen:
                     'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1',
                 boardAsset: 'assets/boards/green.png',
-                pieceSet: 'classic',
+                pieceSet: 'main',
                 lastMove: 'e2e4',
                 moveRatingAsset: 'assets/move_ratings/blunder.png',
                 moveRatingLabel: 'Blunder',
@@ -28,6 +28,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(
+      find.image(const AssetImage('assets/pieces/main/wk.png')),
+      findsOneWidget,
+    );
     expect(find.byTooltip('Blunder'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
