@@ -9,21 +9,33 @@ class CoachSelectionScreen extends StatefulWidget {
     super.key,
     required this.onCoachSelected,
     this.popOnSelection = true,
+    this.initialCoachId,
   });
 
   final ValueChanged<Coach> onCoachSelected;
   final bool popOnSelection;
+  final String? initialCoachId;
 
   @override
   State<CoachSelectionScreen> createState() => _CoachSelectionScreenState();
 }
 
 class _CoachSelectionScreenState extends State<CoachSelectionScreen> {
-  final PageController _pages = PageController();
-  int _selectedIndex = 0;
+  late final PageController _pages;
+  late int _selectedIndex;
   bool _saving = false;
 
   Coach get _selected => Coach.all[_selectedIndex];
+
+  @override
+  void initState() {
+    super.initState();
+    final initialIndex = Coach.all.indexWhere(
+      (coach) => coach.id == widget.initialCoachId,
+    );
+    _selectedIndex = initialIndex < 0 ? 0 : initialIndex;
+    _pages = PageController(initialPage: _selectedIndex);
+  }
 
   @override
   void dispose() {
@@ -52,13 +64,19 @@ class _CoachSelectionScreenState extends State<CoachSelectionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).height < 700;
     return Scaffold(
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(22, 18, 22, 20),
+              padding: EdgeInsets.fromLTRB(
+                compact ? 16 : 22,
+                compact ? 10 : 18,
+                compact ? 16 : 22,
+                compact ? 12 : 20,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -85,17 +103,20 @@ class _CoachSelectionScreenState extends State<CoachSelectionScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 26),
-                  const Text(
+                  SizedBox(height: compact ? 12 : 26),
+                  Text(
                     'Choose your coach',
-                    style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900),
+                    style: TextStyle(
+                      fontSize: compact ? 23 : 27,
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   const Text(
                     'Swipe to find the voice that fits your game.',
                     style: TextStyle(color: AppColors.muted, fontSize: 13),
                   ),
-                  const SizedBox(height: 18),
+                  SizedBox(height: compact ? 10 : 18),
                   Expanded(
                     child: PageView.builder(
                       controller: _pages,
@@ -108,7 +129,7 @@ class _CoachSelectionScreenState extends State<CoachSelectionScreen> {
                           padding: const EdgeInsets.only(bottom: 8),
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 220),
-                            padding: const EdgeInsets.all(22),
+                            padding: EdgeInsets.all(compact ? 14 : 22),
                             decoration: BoxDecoration(
                               color: AppColors.surface,
                               borderRadius: BorderRadius.circular(26),
@@ -128,8 +149,12 @@ class _CoachSelectionScreenState extends State<CoachSelectionScreen> {
                             child: LayoutBuilder(
                               builder: (context, constraints) {
                                 final imageHeight =
-                                    (constraints.maxHeight * 0.57)
-                                        .clamp(150.0, 280.0)
+                                    (constraints.maxHeight *
+                                            (compact ? 0.46 : 0.57))
+                                        .clamp(
+                                          compact ? 85.0 : 150.0,
+                                          compact ? 190.0 : 280.0,
+                                        )
                                         .toDouble();
                                 return Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
@@ -142,12 +167,12 @@ class _CoachSelectionScreenState extends State<CoachSelectionScreen> {
                                         filterQuality: FilterQuality.none,
                                       ),
                                     ),
-                                    const SizedBox(height: 15),
+                                    SizedBox(height: compact ? 8 : 15),
                                     Text(
                                       coach.name,
                                       textDirection: TextDirection.ltr,
-                                      style: const TextStyle(
-                                        fontSize: 24,
+                                      style: TextStyle(
+                                        fontSize: compact ? 20 : 24,
                                         fontWeight: FontWeight.w900,
                                       ),
                                     ),
@@ -160,7 +185,7 @@ class _CoachSelectionScreenState extends State<CoachSelectionScreen> {
                                         fontWeight: FontWeight.w800,
                                       ),
                                     ),
-                                    const SizedBox(height: 13),
+                                    SizedBox(height: compact ? 7 : 13),
                                     ConstrainedBox(
                                       constraints: const BoxConstraints(
                                         maxWidth: 330,
@@ -168,10 +193,10 @@ class _CoachSelectionScreenState extends State<CoachSelectionScreen> {
                                       child: Text(
                                         coach.intro,
                                         textAlign: TextAlign.center,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           color: AppColors.muted,
-                                          fontSize: 14,
-                                          height: 1.55,
+                                          fontSize: compact ? 12 : 14,
+                                          height: compact ? 1.35 : 1.55,
                                         ),
                                       ),
                                     ),
@@ -184,7 +209,7 @@ class _CoachSelectionScreenState extends State<CoachSelectionScreen> {
                       },
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  SizedBox(height: compact ? 8 : 12),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: List.generate(Coach.all.length, (index) {
@@ -204,7 +229,7 @@ class _CoachSelectionScreenState extends State<CoachSelectionScreen> {
                       );
                     }),
                   ),
-                  const SizedBox(height: 15),
+                  SizedBox(height: compact ? 9 : 15),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(

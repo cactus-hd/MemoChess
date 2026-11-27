@@ -6,128 +6,279 @@ class CoachCommentary {
   const CoachCommentary();
 
   String headline(Coach coach) {
-    switch (coach.id) {
-      case 'bob':
-        return "Let's get into the game!";
-      case 'khook':
-        return 'A relaxed look at the position';
-      case 'peanut':
-        return 'Engine report';
-      default:
-        return "Let's review this together";
-    }
+    return switch (coach.id) {
+      'bob' => "Let's find the big moments!",
+      'khook' => 'A calm look at the position',
+      'peanut' => 'Position report',
+      'gotham' => 'Time to calculate',
+      'gugugulab' => 'Let’s explore the possibilities',
+      'ms_wilson' => 'One position, one lesson',
+      _ => "Let's review this together",
+    };
   }
 
   String welcome(Coach coach, ChessGame game) {
-    switch (coach.id) {
-      case 'bob':
-        return "What a game! We'll find the big moments, strong ideas, and missed chances together.";
-      case 'khook':
-        return "Take a breath. No blame here—let's just see where a different move could have helped.";
-      case 'peanut':
-        return 'Every position was evaluated by Stockfish. Move quality is based on the change in evaluation.';
-      default:
-        return "We'll turn this game into a few practical lessons, starting with the positions worth revisiting.";
-    }
+    final moves = game.moves.length;
+    return switch (coach.id) {
+      'bob' =>
+        'We have $moves moves to unpack. Let’s spot the turning points, celebrate the good ideas, and learn from the swings.',
+      'khook' =>
+        'No pressure and no blame. We’ll take this game one position at a time and find a practical next step.',
+      'peanut' =>
+        'Stockfish has evaluated ${game.positions.length} positions. Select a move to inspect its evaluation, best alternative, and principal line.',
+      'gotham' =>
+        '$moves moves, plenty of chances to calculate. We’ll focus on the moments where a forcing move changes everything.',
+      'gugugulab' =>
+        'Let’s rewind the interesting turns. Before peeking at the engine, see how many candidate moves you can find.',
+      'ms_wilson' =>
+        'We’ll review this game in three steps: identify the decision, compare the engine choice, and keep one lesson for next time.',
+      _ =>
+        'We’ll turn this game into a few practical lessons, starting with the positions worth revisiting.',
+    };
   }
 
   String feedback(Coach coach, MoveAnalysis analysis) {
     final move = analysis.move;
     final moveName =
         '${move.moveNumber}${move.isWhite ? '.' : '...'} ${move.san}';
-    final best = _squareArrow(analysis.bestMove);
-    final loss = analysis.centipawnLoss;
+    final best = analysis.bestMoveSan ?? _squareArrow(analysis.bestMove);
+    final line = analysis.bestLineSan.take(5).join(' ');
+    final playedScore = _score(analysis.evaluationForMover);
+    final evaluationSentence =
+        'After your move, the position is $playedScore from your side.';
+    final comparison =
+        line.isEmpty
+            ? 'The engine’s strongest alternative is $best.'
+            : 'The strongest line starts $best: $line.';
+    final lesson = _lesson(analysis.quality);
 
-    switch (coach.id) {
-      case 'bob':
-        return switch (analysis.quality) {
-          MoveQuality.best =>
-            'Brilliant! $moveName was the engine\'s top choice. Keep that momentum going!',
-          MoveQuality.excellent =>
-            'Great find! $moveName was close to the best line, just $loss cp away.',
-          MoveQuality.good =>
-            'Solid move. There was an even stronger continuation: $best.',
-          MoveQuality.inaccuracy =>
-            'A small slip here. Compare your move with $best and see how the position changes.',
-          MoveQuality.mistake =>
-            'This gave your opponent a real chance. Turn it into a puzzle and try again.',
-          MoveQuality.blunder =>
-            'The game swung here. Scan for your opponent\'s threats before moving. Best was $best.',
-        };
-      case 'khook':
-        return switch (analysis.quality) {
-          MoveQuality.best =>
-            'Clean move! $moveName was Stockfish\'s first choice. Duck-approved.',
-          MoveQuality.excellent =>
-            'Nicely played. There was only a small $loss cp gap to the top move.',
-          MoveQuality.good =>
-            'Totally playable, though $best was a little smoother.',
-          MoveQuality.inaccuracy =>
-            'We rushed this one a bit. Check which of your pieces is under attack.',
-          MoveQuality.mistake =>
-            'Things got tricky here. Compare your move with the engine idea: $best.',
-          MoveQuality.blunder =>
-            'A big chance slipped by. Take another look at the opponent\'s threat.',
-        };
-      case 'peanut':
-        return switch (analysis.quality) {
-          MoveQuality.best =>
-            '$moveName matches the engine\'s top move. Evaluation loss: $loss cp.',
-          MoveQuality.excellent =>
-            '$moveName is highly accurate, with a $loss cp difference from the top line.',
-          MoveQuality.good =>
-            'Playable, but $best was the strongest continuation. Evaluation loss: $loss cp.',
-          MoveQuality.inaccuracy =>
-            'Inaccuracy: approximately $loss cp lost. Review the engine line from this position.',
-          MoveQuality.mistake =>
-            'Mistake: approximately $loss cp lost. The engine starts with $best.',
-          MoveQuality.blunder =>
-            'Blunder: approximately $loss cp lost. Prioritize this position for review.',
-        };
-      default:
-        return switch (analysis.quality) {
-          MoveQuality.best =>
-            'Excellent choice—the engine found the same move. Remember this pattern.',
-          MoveQuality.excellent =>
-            'A very strong move. The evaluation barely changed.',
-          MoveQuality.good =>
-            'A reasonable choice. The alternative $best is worth exploring.',
-          MoveQuality.inaccuracy =>
-            'A little accuracy was lost. Compare the resulting positions after $best.',
-          MoveQuality.mistake =>
-            'This gave your opponent an opportunity. Try solving the position again.',
-          MoveQuality.blunder =>
-            'This is a valuable lesson. Check for immediate threats before you move.',
-        };
+    final voice = switch (coach.id) {
+      'bob' => _bobFeedback(
+        moveName,
+        analysis,
+        evaluationSentence,
+        comparison,
+        lesson,
+      ),
+      'khook' => _khookFeedback(
+        moveName,
+        analysis,
+        evaluationSentence,
+        comparison,
+        lesson,
+      ),
+      'peanut' => _peanutFeedback(
+        moveName,
+        analysis,
+        evaluationSentence,
+        comparison,
+        lesson,
+      ),
+      'gotham' => _gothamFeedback(
+        moveName,
+        analysis,
+        evaluationSentence,
+        comparison,
+        lesson,
+      ),
+      'gugugulab' => _guguFeedback(
+        moveName,
+        analysis,
+        evaluationSentence,
+        comparison,
+        lesson,
+      ),
+      'ms_wilson' => _wilsonFeedback(
+        moveName,
+        analysis,
+        evaluationSentence,
+        comparison,
+        lesson,
+      ),
+      _ => _supportiveFeedback(
+        moveName,
+        analysis,
+        evaluationSentence,
+        comparison,
+        lesson,
+      ),
+    };
+    final evaluationLoss =
+        analysis.centipawnLoss == 0
+            ? 'The evaluation stayed level with the top move.'
+            : 'Compared with the top move, this choice costs about ${analysis.centipawnLoss} cp.';
+    return '$voice $evaluationLoss';
+  }
+
+  String bestMoveReason(Coach coach, MoveAnalysis analysis) {
+    final recommended = analysis.bestMoveSan ?? _squareArrow(analysis.bestMove);
+    final line = analysis.bestLineSan.take(6).join(' ');
+    if (analysis.quality == MoveQuality.best) {
+      return switch (coach.id) {
+        'peanut' =>
+          'The engine confirms ${analysis.move.san} as the top move. There is no stronger alternative in this position.',
+        'gugugulab' =>
+          '${analysis.move.san} is already the engine’s favourite. Explore the next few moves to see what made this idea work.',
+        'ms_wilson' =>
+          'Your move matches the engine’s first choice. Review the continuation, then identify the threat it creates.',
+        _ =>
+          'You found the engine’s top move: ${analysis.move.san}. There is no stronger alternative here.',
+      };
     }
+
+    final continuation = line.isEmpty ? '' : ' One engine line is: $line.';
+    final reason =
+        'The engine prefers $recommended to ${analysis.move.san}; it keeps about ${analysis.centipawnLoss} cp more evaluation in this position.$continuation';
+    return switch (coach.id) {
+      'bob' =>
+        'Here’s the stronger idea! $reason Replay it and watch the opponent’s reply.',
+      'khook' =>
+        'Try this calmer route instead: $reason Take your time with the reply.',
+      'peanut' => reason,
+      'gotham' =>
+        'Best move: $recommended. $reason Calculate the forcing reply before moving on.',
+      'gugugulab' =>
+        'What changes if you choose $recommended? $reason Find the opponent’s best response.',
+      'ms_wilson' =>
+        'First compare ${analysis.move.san} with $recommended. $reason Then follow the line one move at a time.',
+      _ => reason,
+    };
   }
 
   String summary(Coach coach, AnalysisReport report) {
     final moves = report.moveAnalyses;
-    final critical =
-        moves
-            .where(
-              (m) =>
-                  m.quality == MoveQuality.blunder ||
-                  m.quality == MoveQuality.mistake,
-            )
-            .length;
     if (moves.isEmpty) return welcome(coach, report.game);
 
-    switch (coach.id) {
-      case 'bob':
-        return 'Game over! We found ${report.blunders} blunders and ${report.mistakes} mistakes. Each one is a chance to improve.';
-      case 'khook':
-        return '$critical key positions are worth another look. Start with one, and take it step by step.';
-      case 'peanut':
-        return 'Stockfish evaluated ${moves.length} half-moves. Estimated accuracy: White ${report.whiteAccuracy}% · Black ${report.blackAccuracy}%.';
-      default:
-        return 'Revisit ${report.blunders + report.mistakes} critical positions first, then work through the smaller inaccuracies.';
+    final critical = report.blunders + report.mistakes;
+    final white = report.whiteAccuracy;
+    final black = report.blackAccuracy;
+    return switch (coach.id) {
+      'bob' =>
+        'Game complete! White scored $white% accuracy and Black $black%. We found ${report.blunders} blunders and ${report.mistakes} mistakes—let’s turn those swings into your next breakthrough.',
+      'khook' =>
+        '$critical positions deserve a second look. White: $white% accuracy; Black: $black%. Pick one moment, breathe, and work out what changed.',
+      'peanut' =>
+        'Across ${moves.length} half-moves: White accuracy $white%, Black $black%; ${report.blunders} blunders, ${report.mistakes} mistakes, and ${report.inaccuracies} inaccuracies. Sort by the largest evaluation losses first.',
+      'gotham' =>
+        'Accuracy: White $white%, Black $black%. There were $critical major swings. Start with the biggest one and calculate the forcing moves you both missed.',
+      'gugugulab' =>
+        'White finished at $white% accuracy and Black at $black%. There are $critical turning points to revisit. Try solving each one before opening the engine line.',
+      'ms_wilson' =>
+        'Your review has three useful checkpoints: ${report.blunders} blunders, ${report.mistakes} mistakes, and ${report.inaccuracies} inaccuracies. Begin with the largest swing, compare the best line, then write down one habit to practise.',
+      _ =>
+        'Revisit $critical critical positions first, then work through the smaller inaccuracies.',
+    };
+  }
+
+  String _bobFeedback(
+    String move,
+    MoveAnalysis analysis,
+    String evaluation,
+    String comparison,
+    String lesson,
+  ) {
+    if (analysis.quality == MoveQuality.best ||
+        analysis.quality == MoveQuality.excellent) {
+      return 'Big find! $move was ${analysis.quality.englishLabel.toLowerCase()}. $evaluation $lesson';
     }
+    return 'Here’s the turning point: $move cost about ${analysis.centipawnLoss} cp. $comparison $evaluation $lesson';
+  }
+
+  String _khookFeedback(
+    String move,
+    MoveAnalysis analysis,
+    String evaluation,
+    String comparison,
+    String lesson,
+  ) {
+    if (analysis.quality == MoveQuality.best ||
+        analysis.quality == MoveQuality.excellent) {
+      return '$move was a lovely choice—${analysis.quality.englishLabel.toLowerCase()}, even by the engine. $evaluation Keep that idea in your pocket.';
+    }
+    return '$move made things harder, but that’s useful information—not a disaster. $comparison $evaluation $lesson';
+  }
+
+  String _peanutFeedback(
+    String move,
+    MoveAnalysis analysis,
+    String evaluation,
+    String comparison,
+    String lesson,
+  ) {
+    return 'Move: $move · ${analysis.quality.englishLabel} · ${analysis.centipawnLoss} cp lost. $evaluation $comparison $lesson';
+  }
+
+  String _gothamFeedback(
+    String move,
+    MoveAnalysis analysis,
+    String evaluation,
+    String comparison,
+    String lesson,
+  ) {
+    if (analysis.quality == MoveQuality.best) {
+      return '$move is the engine’s top move. Great calculation. $evaluation Now find the threat that makes it work.';
+    }
+    return '$move? This is where the evaluation swung by about ${analysis.centipawnLoss} cp. $comparison $evaluation $lesson';
+  }
+
+  String _guguFeedback(
+    String move,
+    MoveAnalysis analysis,
+    String evaluation,
+    String comparison,
+    String lesson,
+  ) {
+    if (analysis.quality == MoveQuality.best ||
+        analysis.quality == MoveQuality.excellent) {
+      return 'Nice idea: $move is ${analysis.quality.englishLabel.toLowerCase()}. $evaluation What other candidate moves did you consider?';
+    }
+    return 'Let’s rewind $move. The engine found a different route: $comparison $evaluation $lesson';
+  }
+
+  String _wilsonFeedback(
+    String move,
+    MoveAnalysis analysis,
+    String evaluation,
+    String comparison,
+    String lesson,
+  ) {
+    return 'Step 1 — You played $move (${analysis.quality.englishLabel.toLowerCase()}). Step 2 — $comparison Step 3 — $evaluation $lesson';
+  }
+
+  String _supportiveFeedback(
+    String move,
+    MoveAnalysis analysis,
+    String evaluation,
+    String comparison,
+    String lesson,
+  ) {
+    return '$move was ${analysis.quality.englishLabel.toLowerCase()}. $comparison $evaluation $lesson';
+  }
+
+  String _lesson(MoveQuality quality) {
+    return switch (quality) {
+      MoveQuality.best =>
+        'Pause and name the threat or positional improvement before moving on.',
+      MoveQuality.excellent =>
+        'Compare the candidate moves and notice what your choice keeps safe.',
+      MoveQuality.good =>
+        'There was another playable idea; compare its follow-up before deciding.',
+      MoveQuality.inaccuracy =>
+        'Next time, check your opponent’s forcing replies before committing.',
+      MoveQuality.mistake =>
+        'Recalculate checks, captures, and threats for both sides in this position.',
+      MoveQuality.blunder =>
+        'Replay the position and scan every forcing reply—especially checks and captures—before choosing.',
+    };
+  }
+
+  String _score(int whiteCentipawns) {
+    final pawns = whiteCentipawns / 100;
+    return '${pawns >= 0 ? '+' : ''}${pawns.toStringAsFixed(2)} pawns';
   }
 
   String _squareArrow(String? uci) {
-    if (uci == null || uci.length < 4) return 'the engine continuation';
+    if (uci == null || uci.length < 4) return 'no clear engine alternative';
     return '${uci.substring(0, 2)} → ${uci.substring(2, 4)}';
   }
 }

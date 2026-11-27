@@ -90,6 +90,8 @@ class MoveAnalysis {
     required this.quality,
     required this.centipawnLoss,
     required this.bestMove,
+    required this.bestMoveSan,
+    required this.bestLineSan,
     required this.before,
     required this.after,
     required this.accuracyEstimate,
@@ -99,9 +101,14 @@ class MoveAnalysis {
   final MoveQuality quality;
   final int centipawnLoss;
   final String? bestMove;
+  final String? bestMoveSan;
+  final List<String> bestLineSan;
   final EngineEvaluation before;
   final EngineEvaluation after;
   final int accuracyEstimate;
+
+  int get evaluationForMover =>
+      move.isWhite ? after.whiteCentipawns : -after.whiteCentipawns;
 }
 
 class AnalysisReport {

@@ -12,6 +12,7 @@ import '../services/game_analyzer.dart';
 import '../services/review_sound_service.dart';
 import '../widgets/chess_board.dart';
 import '../widgets/evaluation_graph.dart';
+import '../widgets/review_move_timeline.dart';
 
 class ReviewScreen extends StatefulWidget {
   const ReviewScreen({
@@ -39,12 +40,14 @@ class _ReviewScreenState extends State<ReviewScreen> {
   int _selectedPly = 0;
   int _selectedTab = 0;
   int _selectedLineRank = 1;
+  final ValueNotifier<int> _selectedPlyListenable = ValueNotifier(0);
   late int _multiPv = widget.multiPv;
   String _boardAsset = 'assets/boards/green.png';
   String _pieceSet = 'classic';
   bool _flipped = false;
   bool _soundEnabled = true;
   bool _isPlaying = false;
+  bool _showBestMove = false;
   int _playbackSpeed = 1;
   String? _animationFromFen;
   String? _animationMove;
@@ -62,6 +65,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
   void dispose() {
     _replayTimer?.cancel();
     _activeAnalyzer?.cancel();
+    _selectedPlyListenable.dispose();
     unawaited(_soundService.dispose());
     super.dispose();
   }
@@ -75,11 +79,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
       _report = null;
       _completed = 0;
       _selectedPly = 0;
+      _showBestMove = false;
       _isPlaying = false;
       _animationFromFen = null;
       _animationMove = null;
       _selectedLineRank = 1;
     });
+    _selectedPlyListenable.value = 0;
     _stopReplay();
 
     final analyzer = GameAnalyzer();
@@ -143,7 +149,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
       _animationFromFen = fromFen;
       _animationMove = animationMove;
       _selectedLineRank = 1;
+      _showBestMove = false;
     });
+    _selectedPlyListenable.value = nextPly;
     if (_isPlaying && nextPly >= widget.game.moves.length) {
       _stopReplay();
     }
@@ -203,6 +211,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
       _stopReplay();
       _toggleReplay();
     }
+  }
+
+  void _toggleBestMove() {
+    if (_selectedPly == 0) return;
+    setState(() => _showBestMove = !_showBestMove);
   }
 
   @override
@@ -431,45 +444,318 @@ class _ReviewScreenState extends State<ReviewScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 760;
+        if (!wide) {
+          return _mobileReviewView(report, selectedMove, evaluation);
+        }
         return Column(
           children: [
             _gameHeader(game),
             const SizedBox(height: 10),
             Expanded(
-              child:
-                  wide
-                      ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            flex: 11,
-                            child: _boardWorkspace(selectedMove, evaluation),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            flex: 9,
-                            child: _insightsPanel(report, selectedMove),
-                          ),
-                        ],
-                      )
-                      : Column(
-                        children: [
-                          Expanded(
-                            flex: 5,
-                            child: _boardWorkspace(selectedMove, evaluation),
-                          ),
-                          const SizedBox(height: 10),
-                          Expanded(
-                            flex: 3,
-                            child: _insightsPanel(report, selectedMove),
-                          ),
-                        ],
-                      ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    flex: 11,
+                    child: _boardWorkspace(selectedMove, evaluation),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    flex: 9,
+                    child: _insightsPanel(report, selectedMove),
+                  ),
+                ],
+              ),
             ),
           ],
         );
       },
     );
+  }
+
+  Widget _mobileReviewView(
+    AnalysisReport report,
+    MoveAnalysis? selectedMove,
+    EngineEvaluation evaluation,
+  ) {
+    return Column(
+      children: [
+        _gameHeader(report.game),
+        const SizedBox(height: 8),
+        _mobileCoachCard(report, selectedMove, evaluation),
+        const SizedBox(height: 8),
+        Expanded(
+          child: _boardWorkspace(selectedMove, evaluation, showToolbar: false),
+        ),
+        const SizedBox(height: 7),
+        _moveTimeline(report),
+        const SizedBox(height: 8),
+        _mobileToolbar(report, selectedMove),
+      ],
+    );
+  }
+
+  Widget _mobileCoachCard(
+    AnalysisReport report,
+    MoveAnalysis? selectedMove,
+    EngineEvaluation evaluation,
+  ) {
+    final commentary = const CoachCommentary();
+    final headline =
+        selectedMove == null
+            ? commentary.headline(widget.coach)
+            : '${selectedMove.move.san} ${_qualityJudgement(selectedMove.quality)}';
+    final message =
+        selectedMove == null
+            ? commentary.welcome(widget.coach, report.game)
+            : _showBestMove
+            ? commentary.bestMoveReason(widget.coach, selectedMove)
+            : commentary.feedback(widget.coach, selectedMove);
+    final score =
+        selectedMove == null
+            ? evaluation.display
+            : _scoreForMover(selectedMove.evaluationForMover);
+
+    return Container(
+      constraints: const BoxConstraints(minHeight: 82, maxHeight: 132),
+      padding: const EdgeInsets.fromLTRB(9, 8, 11, 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF4F3EE),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: widget.coach.color.withValues(alpha: 0.45)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.16),
+            blurRadius: 12,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 58,
+            height: 66,
+            child: Image.asset(
+              widget.coach.asset,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.none,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    if (selectedMove != null) ...[
+                      Tooltip(
+                        message: selectedMove.quality.englishLabel,
+                        child: Image.asset(
+                          selectedMove.quality.assetPath,
+                          width: 23,
+                          height: 23,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    Expanded(
+                      child: Text(
+                        headline,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors.background,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color:
+                            selectedMove == null
+                                ? const Color(0xFFE7E6E2)
+                                : _qualityColor(
+                                  selectedMove.quality,
+                                ).withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: Text(
+                        score,
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(
+                          color:
+                              selectedMove == null
+                                  ? AppColors.background
+                                  : _qualityColor(selectedMove.quality),
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Flexible(
+                  child: Text(
+                    message,
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xFF333638),
+                      fontSize: 10,
+                      height: 1.28,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _moveTimeline(AnalysisReport report) {
+    return ReviewMoveTimeline(
+      moves: report.moveAnalyses,
+      selectedPly: _selectedPly,
+      onSelect: _selectPly,
+    );
+  }
+
+  Widget _mobileToolbar(AnalysisReport report, MoveAnalysis? selectedMove) {
+    return Row(
+      children: [
+        _iconButton(
+          Icons.chevron_left_rounded,
+          () => _selectPly(_selectedPly - 1),
+          'Previous move',
+          disabled: _selectedPly == 0,
+        ),
+        const SizedBox(width: 5),
+        _iconButton(
+          _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+          _toggleReplay,
+          _isPlaying ? 'Pause replay' : 'Play replay',
+          disabled: report.moveAnalyses.isEmpty,
+        ),
+        const SizedBox(width: 5),
+        _iconButton(
+          Icons.chevron_right_rounded,
+          () => _selectPly(_selectedPly + 1),
+          'Next move',
+          disabled: _selectedPly >= report.moveAnalyses.length,
+        ),
+        const SizedBox(width: 8),
+        IconButton(
+          tooltip:
+              _showBestMove ? 'Hide best move' : 'Show best move and reason',
+          onPressed:
+              selectedMove == null || selectedMove.bestMove == null
+                  ? null
+                  : _toggleBestMove,
+          visualDensity: VisualDensity.compact,
+          color: _showBestMove ? AppColors.accent : null,
+          icon: const Icon(Icons.lightbulb_outline_rounded, size: 20),
+        ),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Text(
+            selectedMove == null
+                ? 'Starting position'
+                : '${selectedMove.move.moveNumber}${selectedMove.move.isWhite ? '.' : '...'} ${selectedMove.move.san}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+          ),
+        ),
+        const SizedBox(width: 5),
+        OutlinedButton(
+          onPressed: () => _openInsights(report),
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+            minimumSize: const Size(40, 40),
+          ),
+          child: const Icon(Icons.analytics_outlined, size: 18),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _openInsights(AnalysisReport report) {
+    var sheetTab = _selectedTab;
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder:
+          (context) => StatefulBuilder(
+            builder:
+                (context, setSheetState) => Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                  child: SizedBox(
+                    height: MediaQuery.sizeOf(context).height * 0.68,
+                    child: ValueListenableBuilder<int>(
+                      valueListenable: _selectedPlyListenable,
+                      builder: (context, selectedPly, _) {
+                        final selectedMove =
+                            selectedPly == 0
+                                ? null
+                                : report.moveAnalyses[selectedPly - 1];
+                        return _insightsPanel(
+                          report,
+                          selectedMove,
+                          selectedTab: sheetTab,
+                          onTabSelected: (index) {
+                            setSheetState(() => sheetTab = index);
+                            setState(() => _selectedTab = index);
+                          },
+                          onRefresh: () => setSheetState(() {}),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+          ),
+    );
+  }
+
+  String _scoreForMover(int centipawns) {
+    final pawns = centipawns / 100;
+    return '${pawns >= 0 ? '+' : ''}${pawns.toStringAsFixed(2)}';
+  }
+
+  String _qualityJudgement(MoveQuality quality) {
+    return switch (quality) {
+      MoveQuality.best => 'is best',
+      MoveQuality.excellent => 'is excellent',
+      MoveQuality.good => 'is good',
+      MoveQuality.inaccuracy => 'is an inaccuracy',
+      MoveQuality.mistake => 'is a mistake',
+      MoveQuality.blunder => 'is a blunder',
+    };
+  }
+
+  Color _qualityColor(MoveQuality quality) {
+    return switch (quality) {
+      MoveQuality.best => const Color(0xFF5F7F1F),
+      MoveQuality.excellent => const Color(0xFF267547),
+      MoveQuality.good => const Color(0xFF25689A),
+      MoveQuality.inaccuracy => const Color(0xFF98620D),
+      MoveQuality.mistake => const Color(0xFFAC4D17),
+      MoveQuality.blunder => const Color(0xFFC43643),
+    };
   }
 
   Widget _gameHeader(ChessGame game) {
@@ -533,8 +819,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   Widget _boardWorkspace(
     MoveAnalysis? selectedMove,
-    EngineEvaluation evaluation,
-  ) {
+    EngineEvaluation evaluation, {
+    bool showToolbar = true,
+  }) {
     final moveLabel =
         selectedMove == null
             ? 'Starting position'
@@ -564,12 +851,16 @@ class _ReviewScreenState extends State<ReviewScreen> {
                         pieceSet: _pieceSet,
                         lastMove: selectedMove?.move.uci,
                         suggestedMove:
-                            _selectedEngineLine(
-                              selectedMove,
-                              evaluation,
-                            )?.bestMove ??
-                            selectedMove?.before.bestMove ??
-                            evaluation.bestMove,
+                            _showBestMove
+                                ? _selectedEngineLine(
+                                      selectedMove,
+                                      evaluation,
+                                    )?.bestMove ??
+                                    selectedMove?.before.bestMove ??
+                                    evaluation.bestMove
+                                : null,
+                        moveRatingAsset: selectedMove?.quality.assetPath,
+                        moveRatingLabel: selectedMove?.quality.englishLabel,
                         transitionFromFen: _animationFromFen,
                         animatedMove: _animationMove,
                         flipped: _flipped,
@@ -581,8 +872,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
             },
           ),
         ),
-        const SizedBox(height: 8),
-        _boardToolbar(moveLabel, evaluation),
+        if (showToolbar) ...[
+          const SizedBox(height: 8),
+          _boardToolbar(moveLabel, evaluation, selectedMove),
+        ],
       ],
     );
   }
@@ -613,7 +906,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
     );
   }
 
-  Widget _boardToolbar(String moveLabel, EngineEvaluation evaluation) {
+  Widget _boardToolbar(
+    String moveLabel,
+    EngineEvaluation evaluation,
+    MoveAnalysis? selectedMove,
+  ) {
     return Row(
       children: [
         Expanded(
@@ -648,6 +945,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
           _toggleReplay,
           _isPlaying ? 'Pause replay' : 'Play replay',
           disabled: widget.game.moves.isEmpty,
+        ),
+        const SizedBox(width: 4),
+        _iconButton(
+          Icons.lightbulb_outline_rounded,
+          _toggleBestMove,
+          _showBestMove ? 'Hide best move' : 'Show best move and reason',
+          disabled: _selectedPly == 0 || selectedMove?.bestMove == null,
         ),
         const SizedBox(width: 4),
         SizedBox(
@@ -715,8 +1019,15 @@ class _ReviewScreenState extends State<ReviewScreen> {
     );
   }
 
-  Widget _insightsPanel(AnalysisReport report, MoveAnalysis? selectedMove) {
+  Widget _insightsPanel(
+    AnalysisReport report,
+    MoveAnalysis? selectedMove, {
+    int? selectedTab,
+    ValueChanged<int>? onTabSelected,
+    VoidCallback? onRefresh,
+  }) {
     const tabs = ['Summary', 'Moves', 'Coach', 'Engine'];
+    final activeTab = selectedTab ?? _selectedTab;
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
@@ -729,13 +1040,19 @@ class _ReviewScreenState extends State<ReviewScreen> {
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
             child: Row(
               children: List.generate(tabs.length, (index) {
-                final selected = _selectedTab == index;
+                final selected = activeTab == index;
                 return Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 3),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(11),
-                      onTap: () => setState(() => _selectedTab = index),
+                      onTap: () {
+                        if (onTabSelected != null) {
+                          onTabSelected(index);
+                        } else {
+                          setState(() => _selectedTab = index);
+                        }
+                      },
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 170),
                         padding: const EdgeInsets.symmetric(vertical: 9),
@@ -770,12 +1087,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 duration: const Duration(milliseconds: 200),
                 switchInCurve: Curves.easeOut,
                 child: KeyedSubtree(
-                  key: ValueKey('$_selectedTab-$_selectedPly'),
-                  child: switch (_selectedTab) {
+                  key: ValueKey('$activeTab-$_selectedPly'),
+                  child: switch (activeTab) {
                     1 => _movesPanel(report),
                     2 => _coachPanel(report, selectedMove),
                     3 => _enginePanel(
                       selectedMove?.before ?? report.evaluations[_selectedPly],
+                      onRefresh: onRefresh,
                     ),
                     _ => _summaryPanel(report),
                   },
@@ -801,7 +1119,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         : source.alternativeLines.first;
   }
 
-  Widget _enginePanel(EngineEvaluation evaluation) {
+  Widget _enginePanel(EngineEvaluation evaluation, {VoidCallback? onRefresh}) {
     final lines = evaluation.alternativeLines;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -846,6 +1164,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                         borderRadius: BorderRadius.circular(11),
                         onTap: () {
                           setState(() => _selectedLineRank = line.rank);
+                          onRefresh?.call();
                         },
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 150),
@@ -1121,6 +1440,16 @@ class _ReviewScreenState extends State<ReviewScreen> {
         ),
         child: Row(
           children: [
+            Tooltip(
+              message: analysis.quality.englishLabel,
+              child: Image.asset(
+                analysis.quality.assetPath,
+                width: 16,
+                height: 16,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ),
+            const SizedBox(width: 4),
             Expanded(
               child: Text(
                 analysis.move.san,
@@ -1130,12 +1459,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   fontWeight: FontWeight.w800,
                 ),
               ),
-            ),
-            Image.asset(
-              analysis.quality.assetPath,
-              width: 16,
-              height: 16,
-              errorBuilder: (_, _, _) => const SizedBox.shrink(),
             ),
           ],
         ),
@@ -1153,8 +1476,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
         analysis == null
             ? commentary.welcome(widget.coach, report.game)
             : commentary.feedback(widget.coach, analysis);
-    final bestMove = analysis?.bestMove ?? analysis?.before.bestMove;
-    final variation = analysis?.before.variation.take(5).toList() ?? const [];
+    final bestMove = analysis?.bestMoveSan ?? analysis?.before.bestMove;
+    final variation = analysis?.bestLineSan.take(5).toList() ?? const [];
 
     return SingleChildScrollView(
       child: Column(

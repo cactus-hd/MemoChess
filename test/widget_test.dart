@@ -23,4 +23,20 @@ void main() {
     expect(find.text('Analyze game'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('home exposes the active coach and coach selection', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const ChessMemoApp(initialCoachId: 'bob'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bob the Parrot'), findsOneWidget);
+    await tester.tap(find.textContaining('YOUR COACH'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Choose your coach'), findsOneWidget);
+    expect(find.text('1 / 7'), findsOneWidget);
+    expect(find.text('The Hype Coach'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

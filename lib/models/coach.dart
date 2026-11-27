@@ -60,6 +60,36 @@ class Coach {
       style: 'Kind and encouraging',
       color: AppColors.purple,
     ),
+    Coach(
+      id: 'gotham',
+      name: 'Gotham Chess',
+      title: 'The Tactical Motivator',
+      asset: 'assets/coach/gothamchess.png',
+      intro:
+          'Direct, high-energy lessons that turn missed tactics into clear calculation habits.',
+      style: 'Bold and tactical',
+      color: AppColors.warning,
+    ),
+    Coach(
+      id: 'gugugulab',
+      name: 'Gugu Gulab',
+      title: 'The Creative Challenger',
+      asset: 'assets/coach/gugugulab.png',
+      intro:
+          'Playful prompts that encourage curiosity, candidate moves, and practical ideas.',
+      style: 'Curious and imaginative',
+      color: AppColors.blue,
+    ),
+    Coach(
+      id: 'ms_wilson',
+      name: 'Ms. Wilson',
+      title: 'The Patient Teacher',
+      asset: 'assets/coach/ms.wilson.png',
+      intro:
+          'Structured, supportive lessons that build one dependable thinking habit at a time.',
+      style: 'Patient and methodical',
+      color: AppColors.purple,
+    ),
   ];
 
   static Coach? byId(String? id) {

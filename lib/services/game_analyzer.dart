@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:developer' as developer;
 
+import 'package:dartchess/dartchess.dart';
+
 import '../models/chess_game.dart';
 import '../models/game_analysis.dart';
 import 'stockfish_service.dart';
@@ -53,6 +55,11 @@ class GameAnalyzer {
         final quality = _quality(loss, isBest);
         final estimate =
             (100 * math.exp(-loss / 360)).round().clamp(0, 100).toInt();
+        final bestMoveLine = _toSanLine(
+          game.positions[index],
+          before.bestMove == null ? const [] : [before.bestMove!],
+        );
+        final bestLine = _toSanLine(game.positions[index], before.variation);
 
         moveAnalyses.add(
           MoveAnalysis(
@@ -60,6 +67,8 @@ class GameAnalyzer {
             quality: quality,
             centipawnLoss: loss,
             bestMove: before.bestMove,
+            bestMoveSan: bestMoveLine.isEmpty ? null : bestMoveLine.first,
+            bestLineSan: bestLine,
             before: before,
             after: after,
             accuracyEstimate: estimate,
@@ -86,6 +95,26 @@ class GameAnalyzer {
     } finally {
       await engine.dispose();
       if (identical(_engine, engine)) _engine = null;
+    }
+  }
+
+  List<String> _toSanLine(String fen, List<String> uciMoves) {
+    if (uciMoves.isEmpty) return const [];
+    try {
+      Position position = Chess.fromSetup(Setup.parseFen(fen));
+      final sanMoves = <String>[];
+      for (final uci in uciMoves) {
+        final move = Move.parse(uci);
+        if (move == null) break;
+        final result = position.makeSan(move);
+        sanMoves.add(result.$2);
+        position = result.$1;
+      }
+      return sanMoves;
+    } on FormatException {
+      return const [];
+    } on StateError {
+      return const [];
     }
   }
 

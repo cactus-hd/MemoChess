@@ -15,6 +15,8 @@ class ChessBoard extends StatefulWidget {
     this.suggestedMove,
     this.transitionFromFen,
     this.animatedMove,
+    this.moveRatingAsset,
+    this.moveRatingLabel,
     this.flipped = false,
   });
 
@@ -26,6 +28,8 @@ class ChessBoard extends StatefulWidget {
   final String? suggestedMove;
   final String? transitionFromFen;
   final String? animatedMove;
+  final String? moveRatingAsset;
+  final String? moveRatingLabel;
   final bool flipped;
 
   @override
@@ -163,6 +167,8 @@ class _ChessBoardState extends State<ChessBoard>
                             )
                             .map((piece) => _positionPiece(piece, cell)),
                         ..._motions.map((motion) => _movingPiece(motion, cell)),
+                        if (to != null && widget.moveRatingAsset != null)
+                          _moveRatingBadge(to, cell),
                         if (widget.showCoordinates) ..._coordinates(cell),
                       ],
                     ),
@@ -197,6 +203,41 @@ class _ChessBoardState extends State<ChessBoard>
       width: cell,
       height: cell,
       child: _pieceImage(motion.piece, cell),
+    );
+  }
+
+  Widget _moveRatingBadge(int index, double cell) {
+    final size = (cell * 0.34).clamp(16.0, 27.0).toDouble();
+    return Positioned(
+      left: (index % 8 + 0.67) * cell - size / 2,
+      top: (index ~/ 8 + 0.03) * cell - size / 2,
+      width: size,
+      height: size,
+      child: Tooltip(
+        message: widget.moveRatingLabel ?? 'Move rating',
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppColors.surface,
+            border: Border.all(color: Colors.white, width: 1.5),
+            boxShadow: const [
+              BoxShadow(
+                color: Colors.black45,
+                blurRadius: 4,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(1),
+            child: Image.asset(
+              widget.moveRatingAsset!,
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
