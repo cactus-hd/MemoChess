@@ -1,0 +1,1 @@
+All PNGs in this directory were copied from the user-provided `chess assets (2).zip` archive for this ChessMemo project. Coach, board, piece, rating, and game-mode file names were normalised for Flutter asset paths; image data was not modified.

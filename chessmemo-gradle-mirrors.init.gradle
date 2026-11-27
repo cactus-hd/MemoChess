@@ -1,0 +1,34 @@
+// ChessMemo Gradle repository mirrors.
+// Applies to the root build and included builds (including Flutter's Gradle build).
+
+gradle.beforeSettings { settings ->
+    settings.pluginManagement.repositories {
+        maven {
+            name = 'AliyunGradlePluginMirror'
+            url = uri('https://maven.aliyun.com/repository/gradle-plugin')
+        }
+        maven {
+            name = 'AliyunGoogleMirror'
+            url = uri('https://maven.aliyun.com/repository/google')
+        }
+        maven {
+            name = 'AliyunPublicMirror'
+            url = uri('https://maven.aliyun.com/repository/public')
+        }
+    }
+
+    settings.dependencyResolutionManagement.repositories {
+        maven {
+            name = 'AliyunGoogleMirror'
+            url = uri('https://maven.aliyun.com/repository/google')
+        }
+        maven {
+            name = 'AliyunPublicMirror'
+            url = uri('https://maven.aliyun.com/repository/public')
+        }
+        maven {
+            name = 'AliyunGradlePluginMirror'
+            url = uri('https://maven.aliyun.com/repository/gradle-plugin')
+        }
+    }
+}
