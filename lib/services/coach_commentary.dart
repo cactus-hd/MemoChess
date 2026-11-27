@@ -42,30 +42,89 @@ class CoachCommentary {
 
   String feedback(Coach coach, MoveAnalysis analysis) {
     final positive = _isPositive(analysis.quality);
-    final observation = _observation(analysis);
-    final prompt = _coachingPrompt(coach, analysis, positive: positive);
-    return '${_lead(coach, positive)} $observation $prompt';
+    final move = analysis.move.san;
+    final candidate = _candidate(analysis);
+    final change = _positionChange(analysis);
+    final agreement =
+        candidate == null
+            ? 'the strongest continuation'
+            : candidate == move
+            ? 'the engine agreed with $move'
+            : 'the engine preferred $candidate';
+    final reply = _bestReply(analysis);
+    final continuation =
+        reply == null
+            ? 'the engine line starts with ${candidate ?? 'its top choice'}'
+            : 'the line starts ${candidate ?? 'with its top choice'}, then $reply';
+    final moveAction = _moveAction(move);
+
+    return switch (coach.id) {
+      'bob' =>
+        positive
+            ? 'Yes! Nice $moveAction with $move; $change. $agreement—now spot what it threatens.'
+            : 'Oof, $move changed things: $change. The engine preferred ${candidate ?? 'a different plan'}; rewind and find why.',
+      'khook' =>
+        positive
+            ? 'Nice and steady. After $move, $change. The engine’s choice was ${candidate ?? move}; what would be their most annoying reply?'
+            : 'No panic: after $move, $change. The engine liked ${candidate ?? 'another continuation'}; pause and ask what it improves.',
+      'peanut' =>
+        positive
+            ? 'Engine read: after $move, $change (${(analysis.centipawnLoss / 100).toStringAsFixed(2)} pawns lost). $continuation; test the opponent’s reply.'
+            : 'Engine read: $move cost ${(analysis.centipawnLoss / 100).toStringAsFixed(2)} pawns of evaluation; $change. $continuation; compare the reply with your move.',
+      'nilla' =>
+        positive
+            ? 'You made a thoughtful choice with $move. $change. Keep that idea; what reply would you prepare for next?'
+            : 'One move doesn’t define your game. After $move, $change. Next time, compare it with ${candidate ?? 'the engine’s top choice'} and look for the opponent’s reply.',
+      'gotham' =>
+        positive
+            ? 'Good find: $move is a $moveAction; $change. The engine backs ${candidate ?? move}; calculate their strongest reply.'
+            : 'Critical turn: $move was a $moveAction; $change. The engine picked ${candidate ?? 'another move'}; run checks, captures, threats before moving.',
+      'gugugulab' =>
+        positive
+            ? 'Nice idea: $move; $change. The engine’s line starts ${candidate ?? 'with its top choice'}; can you find another route?'
+            : 'Two routes here: your $move or ${candidate ?? 'the engine’s candidate'}; $change. $continuation—what would you try after that?',
+      'ms_wilson' =>
+        positive
+            ? 'Good habit: $move; $change. Compare it with ${candidate ?? 'the engine’s choice'} and note what you can repeat.'
+            : 'Lesson from $move: $change. The engine’s candidate is ${candidate ?? 'not available'}; compare both moves, then name one habit to practise.',
+      _ =>
+        positive
+            ? 'Good choice: $move; $change. The engine’s candidate was ${candidate ?? move}; check the opponent’s best reply.'
+            : 'Useful position to revisit: $move changed the game—$change. Compare it with ${candidate ?? 'the engine’s top line'} and find the reply you missed.',
+    };
   }
 
   String bestMoveReason(Coach coach, MoveAnalysis analysis) {
-    final recommendation = analysis.bestMoveSan;
+    final recommendation = _candidate(analysis);
     if (recommendation == null || recommendation == analysis.move.san) {
       return feedback(coach, analysis);
     }
 
     final idea = _engineIdea(recommendation);
-    final prompt = switch (coach.id) {
-      'bob' => 'Can you spot the threat and their best defense?',
-      'khook' => 'Pause and ask what it improves before choosing.',
-      'peanut' => 'Compare the evaluation after the strongest reply.',
-      'nilla' => 'What small idea can you take from this position?',
-      'gotham' => 'Now calculate their checks, captures, and threats.',
-      'gugugulab' => 'Find a second candidate plan before moving on.',
-      'ms_wilson' => 'Name the threat, defense, or piece improvement.',
-      _ => 'Look for what the move attacks, protects, or makes possible.',
+    final move = analysis.move.san;
+    final reply = _bestReply(analysis);
+    final followUp =
+        reply == null
+            ? 'then find their strongest reply'
+            : 'then expect $reply';
+    return switch (coach.id) {
+      'bob' =>
+        'Rewind: the engine chose $recommendation over $move because it $idea. Can you spot the threat and best defense?',
+      'khook' =>
+        'Try $recommendation instead of $move. It $idea; take a breath and ask what changes after the reply.',
+      'peanut' =>
+        'Compare $move with $recommendation: it $idea. The principal line continues $recommendation, $followUp.',
+      'nilla' =>
+        'A useful alternative is $recommendation, not $move. It $idea. Keep just one idea from the comparison.',
+      'gotham' =>
+        'The forcing choice was $recommendation, not $move: it $idea. Calculate the reply before you move on.',
+      'gugugulab' =>
+        'What if you tried $recommendation instead of $move? It $idea. Explore the line and one other candidate.',
+      'ms_wilson' =>
+        'Practice cue: compare $recommendation with $move. It $idea. Then write down the opponent’s best reply.',
+      _ =>
+        'The engine prefers $recommendation to $move because it $idea. Look for what changes after the reply.',
     };
-    return '${_lead(coach, _isPositive(analysis.quality))} The engine prefers $recommendation to '
-        '${analysis.move.san}: $idea. $prompt';
   }
 
   String summary(Coach coach, AnalysisReport report) {
@@ -112,105 +171,59 @@ class CoachCommentary {
     _ => false,
   };
 
-  String _lead(Coach coach, bool positive) {
-    return switch (coach.id) {
-      'bob' => positive ? 'Huge find:' : 'Quick reset:',
-      'khook' => positive ? 'Steady and strong:' : 'No stress:',
-      'peanut' => positive ? 'Engine read:' : 'Position report:',
-      'nilla' =>
-        positive ? 'That took good judgment:' : 'Every game teaches us:',
-      'gotham' => positive ? 'You found it:' : 'Critical moment:',
-      'gugugulab' => positive ? 'Creative solution:' : 'Try another angle:',
-      'ms_wilson' => positive ? 'Good habit:' : 'Training cue:',
-      _ => positive ? 'Nice work:' : 'Next lesson:',
-    };
+  String? _candidate(MoveAnalysis analysis) {
+    if (analysis.bestMoveSan != null) return analysis.bestMoveSan;
+    if (analysis.bestLineSan.isNotEmpty) return analysis.bestLineSan.first;
+    return null;
   }
 
-  String _observation(MoveAnalysis analysis) {
-    final move = analysis.move.san;
-    final recommendation = analysis.bestMoveSan;
-    return switch (analysis.quality) {
-      MoveQuality.book =>
-        '$move matches a recognized opening continuation; keep developing and contest the center.',
-      MoveQuality.brilliant =>
-        '$move is a verified sacrifice that remains the engine’s top choice after the reply.',
-      MoveQuality.great =>
-        '$move was the engine’s top choice at a critical turning point.',
-      MoveQuality.best =>
-        '$move matched the engine’s top choice and preserved your position.',
-      MoveQuality.excellent =>
-        '$move stayed very close to the engine’s choice with little expected-score loss.',
-      MoveQuality.good when recommendation != null && recommendation != move =>
-        '$move stayed playable; the engine slightly preferred $recommendation.',
-      MoveQuality.good =>
-        '$move kept your advantage, even if it was not the engine’s first choice.',
-      MoveQuality.inaccuracy =>
-        '$move gave away some of your expected score; this is a useful moment to revisit.',
-      MoveQuality.mistake =>
-        '$move gave your opponent a clear chance to improve their position.',
-      MoveQuality.miss =>
-        'You were winning, but $move let that advantage slip toward equality or worse.',
-      MoveQuality.blunder =>
-        '$move gave away a decisive share of your expected score.',
-    };
+  String? _bestReply(MoveAnalysis analysis) {
+    return analysis.bestLineSan.length > 1 ? analysis.bestLineSan[1] : null;
   }
 
-  String _coachingPrompt(
-    Coach coach,
-    MoveAnalysis analysis, {
-    required bool positive,
-  }) {
-    final move = analysis.move.san;
-    final candidate =
-        analysis.bestMoveSan != null && analysis.bestMoveSan != move
-            ? analysis.bestMoveSan!
-            : move;
-    if (positive) {
-      return switch (coach.id) {
-        'bob' => 'Now spot what $candidate threatens.',
-        'khook' => 'Give your opponent a moment to find their best reply.',
-        'peanut' => 'Check the strongest reply before trusting the first idea.',
-        'nilla' => 'Keep the useful idea and be gentle with the rest.',
-        'gotham' => 'Calculate their forcing response before you celebrate.',
-        'gugugulab' => 'Can you find a second candidate with the same idea?',
-        'ms_wilson' =>
-          'Write down why it worked, then look for that pattern again.',
-        _ => 'Keep looking for the idea that made this move work.',
-      };
-    }
+  String _positionChange(MoveAnalysis analysis) {
+    final before = _positionLabel(analysis.winningChancesBefore);
+    final after = _positionLabel(analysis.winningChancesAfter);
+    return before == after
+        ? 'your position stayed $after'
+        : 'your position shifted from $before to $after';
+  }
 
-    return switch (coach.id) {
-      'bob' => 'Rewind to $candidate and scan checks, captures, and threats.',
-      'khook' => 'Pause on $candidate; ask what changed after the reply.',
-      'peanut' =>
-        'Compare $candidate with $move, then inspect the strongest reply.',
-      'nilla' => 'Try $candidate next time; one new habit is plenty.',
-      'gotham' =>
-        'Calculate $candidate, then test checks, captures, and threats.',
-      'gugugulab' =>
-        'Explore $candidate and one alternative before the engine line.',
-      'ms_wilson' =>
-        'Replay $candidate, then use a checks-captures-threats checklist.',
-      _ => 'Pause and scan the opponent’s checks, captures, and threats.',
-    };
+  String _positionLabel(double chances) {
+    if (chances >= 0.65) return 'winning';
+    if (chances >= 0.25) return 'clearly better';
+    if (chances >= 0.04) return 'slightly better';
+    if (chances > -0.04) return 'roughly equal';
+    if (chances > -0.25) return 'slightly worse';
+    if (chances > -0.65) return 'in trouble';
+    return 'near lost';
+  }
+
+  String _moveAction(String san) {
+    if (san.contains('#')) return 'mating move';
+    if (san.contains('+')) return 'checking move';
+    if (san.contains('=')) return 'promotion';
+    if (san.contains('x')) return 'capture';
+    if (san.startsWith('O-O')) return 'castle';
+    return 'quiet move';
   }
 
   String _engineIdea(String san) {
     if (san.contains('#')) {
-      return 'it forces checkmate.';
+      return 'forces checkmate';
     }
     if (san.contains('+')) {
-      return 'it starts with check and demands a response.';
-    }
-    if (san.contains('x')) {
-      return 'it starts with a capture; check the recapture.';
+      return 'starts with check';
     }
     if (san.contains('=')) {
-      return 'it promotes a pawn.';
+      return 'promotes a pawn';
+    }
+    if (san.contains('x')) {
+      return 'starts with a capture';
     }
     if (san.startsWith('O-O')) {
-      return 'it castles and improves king safety.';
+      return 'improves king safety by castling';
     }
-    return 'it keeps the strongest line; look for what it attacks or frees.';
+    return 'keeps the engine’s top continuation';
   }
 }

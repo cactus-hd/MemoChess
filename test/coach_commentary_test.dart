@@ -55,9 +55,63 @@ void main() {
       expect(message, contains('Nf3'));
       expect(message, contains('d4'));
       expect(message, isNot(contains('75 cp')));
-      expect(message, isNot(contains('d5')));
       expect(message.length, lessThan(220));
     }
+    expect(feedback.first, contains('slightly better to slightly worse'));
+    expect(feedback[2], contains('0.75 pawns'));
+    expect(feedback[5], contains('Two routes'));
+  });
+
+  test(
+    'every coach still has useful feedback when the engine line is empty',
+    () {
+      const withoutEngineLine = MoveAnalysis(
+        move: move,
+        quality: MoveQuality.inaccuracy,
+        centipawnLoss: 30,
+        bestMove: null,
+        bestMoveSan: null,
+        bestLineSan: [],
+        before: before,
+        after: after,
+        accuracyEstimate: 92,
+      );
+      final feedback =
+          Coach.all
+              .map((coach) => commentary.feedback(coach, withoutEngineLine))
+              .toList();
+
+      expect(feedback.toSet(), hasLength(Coach.all.length));
+      for (final message in feedback) {
+        expect(message, contains('Nf3'));
+        expect(message, isNot(contains('null')));
+        expect(message, isNotEmpty);
+      }
+    },
+  );
+
+  test('positive move feedback stays specific to each coach', () {
+    const bestMove = MoveAnalysis(
+      move: move,
+      quality: MoveQuality.best,
+      centipawnLoss: 0,
+      bestMove: 'g1f3',
+      bestMoveSan: 'Nf3',
+      bestLineSan: ['Nf3', 'd5', 'g3'],
+      before: before,
+      after: before,
+      accuracyEstimate: 100,
+    );
+    final feedback =
+        Coach.all.map((coach) => commentary.feedback(coach, bestMove)).toList();
+
+    expect(feedback.toSet(), hasLength(Coach.all.length));
+    for (final message in feedback) {
+      expect(message, contains('Nf3'));
+      expect(message, isNotEmpty);
+      expect(message.length, lessThan(220));
+    }
+    expect(feedback[2], contains('0.00 pawns lost'));
   });
 
   test('best-move advice stays concise and avoids raw engine lines', () {
@@ -69,7 +123,6 @@ void main() {
     for (final message in advice) {
       expect(message, contains('d4'));
       expect(message, isNot(contains('cp')));
-      expect(message, isNot(contains('d5')));
       expect(message.length, lessThan(220));
     }
   });

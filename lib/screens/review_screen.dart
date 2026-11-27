@@ -237,6 +237,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Analysis insights',
+            onPressed: _report == null ? null : () => _openInsights(_report!),
+            icon: const Icon(Icons.analytics_outlined),
+          ),
           PopupMenuButton<String>(
             tooltip: 'Review settings',
             icon: const Icon(Icons.tune_rounded),
@@ -558,25 +563,24 @@ class _ReviewScreenState extends State<ReviewScreen> {
             : _scoreForMover(selectedMove.evaluationForMover);
 
     return Container(
-      constraints: const BoxConstraints(minHeight: 82, maxHeight: 132),
+      constraints: const BoxConstraints(minHeight: 88, maxHeight: 140),
       padding: const EdgeInsets.fromLTRB(9, 8, 11, 8),
       decoration: BoxDecoration(
-        color: AppColors.surfaceSoft,
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: widget.coach.color.withValues(alpha: 0.45)),
+        color: const Color(0xFFF4F3EE),
+        borderRadius: BorderRadius.circular(17),
         boxShadow: [
           BoxShadow(
-            color: widget.coach.color.withValues(alpha: 0.10),
-            blurRadius: 12,
-            offset: const Offset(0, 5),
+            color: Colors.black.withValues(alpha: 0.18),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
       child: Row(
         children: [
           SizedBox(
-            width: 58,
-            height: 66,
+            width: 62,
+            height: 72,
             child: Image.asset(
               widget.coach.asset,
               fit: BoxFit.contain,
@@ -624,7 +628,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: widget.coach.color,
+                            color: AppColors.background,
                             fontSize: 12,
                             fontWeight: FontWeight.w900,
                           ),
@@ -639,7 +643,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                         decoration: BoxDecoration(
                           color:
                               selectedMove == null
-                                  ? AppColors.surfaceRaised
+                                  ? const Color(0xFFE7E6E2)
                                   : _qualityColor(
                                     selectedMove.quality,
                                   ).withValues(alpha: 0.16),
@@ -651,7 +655,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                           style: TextStyle(
                             color:
                                 selectedMove == null
-                                    ? AppColors.text
+                                    ? AppColors.background
                                     : _qualityColor(selectedMove.quality),
                             fontSize: 10,
                             fontWeight: FontWeight.w900,
@@ -667,7 +671,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                       maxLines: 4,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: AppColors.text,
+                        color: Color(0xFF333638),
                         fontSize: 10,
                         height: 1.28,
                       ),
@@ -706,13 +710,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
           _isPlaying ? 'Pause replay' : 'Play replay',
           disabled: report.moveAnalyses.isEmpty,
         ),
-        const SizedBox(width: 5),
-        _iconButton(
-          Icons.chevron_right_rounded,
-          () => _selectPly(_selectedPly + 1),
-          'Next move',
-          disabled: _selectedPly >= report.moveAnalyses.length,
-        ),
         const SizedBox(width: 8),
         IconButton(
           tooltip:
@@ -737,13 +734,21 @@ class _ReviewScreenState extends State<ReviewScreen> {
           ),
         ),
         const SizedBox(width: 5),
-        OutlinedButton(
-          onPressed: () => _openInsights(report),
-          style: OutlinedButton.styleFrom(
+        FilledButton.icon(
+          onPressed:
+              _selectedPly >= report.moveAnalyses.length
+                  ? null
+                  : () => _selectPly(_selectedPly + 1),
+          style: FilledButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
             minimumSize: const Size(40, 40),
+            textStyle: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w900,
+            ),
           ),
-          child: const Icon(Icons.analytics_outlined, size: 18),
+          icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+          label: const Text('Next'),
         ),
       ],
     );

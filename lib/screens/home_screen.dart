@@ -178,6 +178,8 @@ class _HomeScreenState extends State<HomeScreen>
 
   Future<void> _openImport() async {
     _pausePreview();
+    var selectedMoveTime = _moveTimeMs;
+    var selectedLines = _multiPv;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -246,7 +248,6 @@ class _HomeScreenState extends State<HomeScreen>
                         child: OutlinedButton.icon(
                           onPressed: () {
                             _pgnController.text = _samplePgn;
-                            setState(() {});
                           },
                           icon: const Icon(
                             Icons.auto_awesome_rounded,
@@ -268,14 +269,44 @@ class _HomeScreenState extends State<HomeScreen>
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      _analysisPreset('Quick', '120 ms', 120),
-                      const SizedBox(width: 8),
-                      _analysisPreset('Balanced', '300 ms', 300),
-                      const SizedBox(width: 8),
-                      _analysisPreset('Deep', '700 ms', 700),
-                    ],
+                  StatefulBuilder(
+                    builder:
+                        (context, setSheetState) => Row(
+                          children: [
+                            _analysisPreset(
+                              'Quick',
+                              '120 ms',
+                              selected: selectedMoveTime == 120,
+                              onTap:
+                                  () => setSheetState(() {
+                                    selectedMoveTime = 120;
+                                    _moveTimeMs = 120;
+                                  }),
+                            ),
+                            const SizedBox(width: 8),
+                            _analysisPreset(
+                              'Balanced',
+                              '300 ms',
+                              selected: selectedMoveTime == 300,
+                              onTap:
+                                  () => setSheetState(() {
+                                    selectedMoveTime = 300;
+                                    _moveTimeMs = 300;
+                                  }),
+                            ),
+                            const SizedBox(width: 8),
+                            _analysisPreset(
+                              'Deep',
+                              '700 ms',
+                              selected: selectedMoveTime == 700,
+                              onTap:
+                                  () => setSheetState(() {
+                                    selectedMoveTime = 700;
+                                    _moveTimeMs = 700;
+                                  }),
+                            ),
+                          ],
+                        ),
                   ),
                   const SizedBox(height: 15),
                   const Text(
@@ -288,14 +319,44 @@ class _HomeScreenState extends State<HomeScreen>
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      _linePreset(1, '1 line'),
-                      const SizedBox(width: 8),
-                      _linePreset(2, '2 lines'),
-                      const SizedBox(width: 8),
-                      _linePreset(3, '3 lines'),
-                    ],
+                  StatefulBuilder(
+                    builder:
+                        (context, setSheetState) => Row(
+                          children: [
+                            _linePreset(
+                              1,
+                              '1 line',
+                              selected: selectedLines == 1,
+                              onTap:
+                                  () => setSheetState(() {
+                                    selectedLines = 1;
+                                    _multiPv = 1;
+                                  }),
+                            ),
+                            const SizedBox(width: 8),
+                            _linePreset(
+                              2,
+                              '2 lines',
+                              selected: selectedLines == 2,
+                              onTap:
+                                  () => setSheetState(() {
+                                    selectedLines = 2;
+                                    _multiPv = 2;
+                                  }),
+                            ),
+                            const SizedBox(width: 8),
+                            _linePreset(
+                              3,
+                              '3 lines',
+                              selected: selectedLines == 3,
+                              onTap:
+                                  () => setSheetState(() {
+                                    selectedLines = 3;
+                                    _multiPv = 3;
+                                  }),
+                            ),
+                          ],
+                        ),
                   ),
                   const SizedBox(height: 17),
                   SizedBox(
@@ -341,73 +402,93 @@ class _HomeScreenState extends State<HomeScreen>
     ).whenComplete(_startPreview);
   }
 
-  Widget _analysisPreset(String title, String subtitle, int value) {
-    final selected = _moveTimeMs == value;
+  Widget _analysisPreset(
+    String title,
+    String subtitle, {
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
     return Expanded(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(13),
-        onTap: () => setState(() => _moveTimeMs = value),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 5),
-          decoration: BoxDecoration(
-            color:
-                selected
-                    ? AppColors.accent.withValues(alpha: 0.13)
-                    : AppColors.background,
-            borderRadius: BorderRadius.circular(13),
-            border: Border.all(
-              color: selected ? AppColors.accent : AppColors.border,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: '$title analysis',
+        child: InkWell(
+          borderRadius: BorderRadius.circular(13),
+          onTap: onTap,
+          child: AnimatedContainer(
+            key: ValueKey('analysis-depth-$title'),
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 5),
+            decoration: BoxDecoration(
+              color:
+                  selected
+                      ? AppColors.accent.withValues(alpha: 0.13)
+                      : AppColors.background,
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(
+                color: selected ? AppColors.accent : AppColors.border,
+              ),
             ),
-          ),
-          child: Column(
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w900,
-                  color: selected ? AppColors.accent : AppColors.text,
+            child: Column(
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    color: selected ? AppColors.accent : AppColors.text,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                subtitle,
-                style: const TextStyle(fontSize: 9, color: AppColors.muted),
-              ),
-            ],
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  style: const TextStyle(fontSize: 9, color: AppColors.muted),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _linePreset(int value, String label) {
-    final selected = _multiPv == value;
+  Widget _linePreset(
+    int value,
+    String label, {
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
     return Expanded(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(13),
-        onTap: () => setState(() => _multiPv = value),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 5),
-          decoration: BoxDecoration(
-            color:
-                selected
-                    ? AppColors.accent.withValues(alpha: 0.13)
-                    : AppColors.background,
-            borderRadius: BorderRadius.circular(13),
-            border: Border.all(
-              color: selected ? AppColors.accent : AppColors.border,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: '$value engine ${value == 1 ? 'line' : 'lines'}',
+        child: InkWell(
+          borderRadius: BorderRadius.circular(13),
+          onTap: onTap,
+          child: AnimatedContainer(
+            key: ValueKey('engine-lines-$value'),
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 5),
+            decoration: BoxDecoration(
+              color:
+                  selected
+                      ? AppColors.accent.withValues(alpha: 0.13)
+                      : AppColors.background,
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(
+                color: selected ? AppColors.accent : AppColors.border,
+              ),
             ),
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: selected ? AppColors.accent : AppColors.text,
-              fontSize: 10,
-              fontWeight: FontWeight.w900,
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: selected ? AppColors.accent : AppColors.text,
+                fontSize: 10,
+                fontWeight: FontWeight.w900,
+              ),
             ),
           ),
         ),
