@@ -168,6 +168,14 @@ class MoveAnalysis {
   int get evaluationForMover =>
       move.isWhite ? after.whiteCentipawns : -after.whiteCentipawns;
 
+  static int estimateAccuracyFromWinChanceLoss(double loss) {
+    if (!loss.isFinite) return 0;
+    final percentagePointLoss = loss.clamp(0.0, 2.0) * 50;
+    final estimate =
+        103.1668 * math.exp(-0.04354 * percentagePointLoss) - 3.1669;
+    return estimate.round().clamp(0, 100).toInt();
+  }
+
   double get winningChancesBefore => before.winningChances(move.isWhite);
   double get winningChancesAfter => after.winningChances(move.isWhite);
   double get winningChancesLoss =>

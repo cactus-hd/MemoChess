@@ -122,12 +122,17 @@ class _ReviewMoveTimelineState extends State<ReviewMoveTimeline> {
                         if (analysis != null) ...[
                           Tooltip(
                             message: analysis.quality.englishLabel,
-                            child: Image.asset(
-                              analysis.quality.assetPath,
-                              width: 17,
-                              height: 17,
-                              errorBuilder:
-                                  (_, _, _) => const SizedBox.shrink(),
+                            child: AnimatedScale(
+                              scale: selected ? 1.12 : 1,
+                              duration: const Duration(milliseconds: 180),
+                              curve: Curves.easeOutBack,
+                              child: Image.asset(
+                                analysis.quality.assetPath,
+                                width: 17,
+                                height: 17,
+                                errorBuilder:
+                                    (_, _, _) => const SizedBox.shrink(),
+                              ),
                             ),
                           ),
                           const SizedBox(width: 5),

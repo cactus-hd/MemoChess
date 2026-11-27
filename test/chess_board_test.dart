@@ -35,4 +35,56 @@ void main() {
     expect(find.byTooltip('Blunder'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a captured piece fades as the moving piece reaches its square', (
+    tester,
+  ) async {
+    const before =
+        'rnbqkbnr/pppp1ppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
+    const after = 'rnbqkbnr/pppp1ppp/8/3P4/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2';
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 360,
+              child: ChessBoard(
+                fen: before,
+                boardAsset: 'assets/boards/green.png',
+                pieceSet: 'main',
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 360,
+              child: ChessBoard(
+                fen: after,
+                boardAsset: 'assets/boards/green.png',
+                pieceSet: 'main',
+                lastMove: 'e4d5',
+                transitionFromFen: before,
+                animatedMove: 'e4d5',
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(Opacity), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.byType(Opacity), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

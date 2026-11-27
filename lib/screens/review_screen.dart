@@ -315,12 +315,37 @@ class _ReviewScreenState extends State<ReviewScreen> {
             constraints: const BoxConstraints(maxWidth: 1100),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-              child:
-                  _loading
-                      ? _loadingView()
-                      : _error != null
-                      ? _errorView()
-                      : _reportView(_report!),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 280),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder:
+                    (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(
+                        position: Tween<Offset>(
+                          begin: const Offset(0, 0.015),
+                          end: Offset.zero,
+                        ).animate(animation),
+                        child: child,
+                      ),
+                    ),
+                child: KeyedSubtree(
+                  key: ValueKey(
+                    _loading
+                        ? 'loading'
+                        : _error != null
+                        ? 'error'
+                        : 'report',
+                  ),
+                  child:
+                      _loading
+                          ? _loadingView()
+                          : _error != null
+                          ? _errorView()
+                          : _reportView(_report!),
+                ),
+              ),
             ),
           ),
         ),
@@ -536,12 +561,12 @@ class _ReviewScreenState extends State<ReviewScreen> {
       constraints: const BoxConstraints(minHeight: 82, maxHeight: 132),
       padding: const EdgeInsets.fromLTRB(9, 8, 11, 8),
       decoration: BoxDecoration(
-        color: const Color(0xFFF4F3EE),
+        color: AppColors.surfaceSoft,
         borderRadius: BorderRadius.circular(15),
         border: Border.all(color: widget.coach.color.withValues(alpha: 0.45)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.16),
+            color: widget.coach.color.withValues(alpha: 0.10),
             blurRadius: 12,
             offset: const Offset(0, 5),
           ),
@@ -560,80 +585,96 @@ class _ReviewScreenState extends State<ReviewScreen> {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    if (selectedMove != null) ...[
-                      Tooltip(
-                        message: selectedMove.quality.englishLabel,
-                        child: Image.asset(
-                          selectedMove.quality.assetPath,
-                          width: 23,
-                          height: 23,
-                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              switchInCurve: Curves.easeOutCubic,
+              transitionBuilder:
+                  (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, 0.12),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                  ),
+              child: Column(
+                key: ValueKey('$headline|$message|$score'),
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      if (selectedMove != null) ...[
+                        Tooltip(
+                          message: selectedMove.quality.englishLabel,
+                          child: Image.asset(
+                            selectedMove.quality.assetPath,
+                            width: 23,
+                            height: 23,
+                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Expanded(
+                        child: Text(
+                          headline,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: widget.coach.color,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 6),
-                    ],
-                    Expanded(
-                      child: Text(
-                        headline,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: AppColors.background,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w900,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 4,
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color:
-                            selectedMove == null
-                                ? const Color(0xFFE7E6E2)
-                                : _qualityColor(
-                                  selectedMove.quality,
-                                ).withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(7),
-                      ),
-                      child: Text(
-                        score,
-                        textDirection: TextDirection.ltr,
-                        style: TextStyle(
+                        decoration: BoxDecoration(
                           color:
                               selectedMove == null
-                                  ? AppColors.background
-                                  : _qualityColor(selectedMove.quality),
-                          fontSize: 10,
-                          fontWeight: FontWeight.w900,
+                                  ? AppColors.surfaceRaised
+                                  : _qualityColor(
+                                    selectedMove.quality,
+                                  ).withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: Text(
+                          score,
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                            color:
+                                selectedMove == null
+                                    ? AppColors.text
+                                    : _qualityColor(selectedMove.quality),
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Flexible(
-                  child: Text(
-                    message,
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xFF333638),
-                      fontSize: 10,
-                      height: 1.28,
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Flexible(
+                    child: Text(
+                      message,
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.text,
+                        fontSize: 10,
+                        height: 1.28,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -770,14 +811,14 @@ class _ReviewScreenState extends State<ReviewScreen> {
   Color _qualityColor(MoveQuality quality) {
     return switch (quality) {
       MoveQuality.book => AppColors.blue,
-      MoveQuality.brilliant => AppColors.purple,
-      MoveQuality.great => AppColors.accent,
-      MoveQuality.best => const Color(0xFF5F7F1F),
-      MoveQuality.excellent => const Color(0xFF267547),
-      MoveQuality.good => const Color(0xFF25689A),
-      MoveQuality.inaccuracy => const Color(0xFF98620D),
-      MoveQuality.mistake => const Color(0xFFAC4D17),
-      MoveQuality.miss => AppColors.warning,
+      MoveQuality.brilliant => const Color(0xFFB7A5FF),
+      MoveQuality.great => const Color(0xFFB8EB8F),
+      MoveQuality.best => AppColors.accent,
+      MoveQuality.excellent => const Color(0xFF65C991),
+      MoveQuality.good => AppColors.blue,
+      MoveQuality.inaccuracy => AppColors.warning,
+      MoveQuality.mistake => const Color(0xFFFF9F5A),
+      MoveQuality.miss => const Color(0xFFFFD978),
       MoveQuality.blunder => const Color(0xFFC43643),
     };
   }
@@ -927,14 +968,14 @@ class _ReviewScreenState extends State<ReviewScreen> {
         borderRadius: BorderRadius.circular(6),
         child: Column(
           children: [
-            Expanded(
-              flex: blackShare,
-              child: const ColoredBox(color: Color(0xFF303946)),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeInOutCubic,
+              width: 16,
+              height: side * blackShare / 1000,
+              color: const Color(0xFF303946),
             ),
-            Expanded(
-              flex: whiteShare,
-              child: const ColoredBox(color: Color(0xFFF2F1E9)),
-            ),
+            const Expanded(child: ColoredBox(color: Color(0xFFF2F1E9))),
           ],
         ),
       ),

@@ -89,8 +89,9 @@ class GameAnalyzer {
           before: winningChancesBefore,
           after: winningChancesAfter,
         );
-        final estimate =
-            (100 * (1 - winningChancesLoss / 2)).round().clamp(0, 100).toInt();
+        final estimate = MoveAnalysis.estimateAccuracyFromWinChanceLoss(
+          winningChancesLoss,
+        );
         final bestMoveLine = _toSanLine(
           game.positions[index],
           before.bestMove == null ? const [] : [before.bestMove!],

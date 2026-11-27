@@ -120,6 +120,18 @@ void main() {
     });
   });
 
+  test('accuracy estimate falls smoothly with expected-score loss', () {
+    final perfect = MoveAnalysis.estimateAccuracyFromWinChanceLoss(0);
+    final smallLoss = MoveAnalysis.estimateAccuracyFromWinChanceLoss(0.02);
+    final largeLoss = MoveAnalysis.estimateAccuracyFromWinChanceLoss(0.5);
+
+    expect(perfect, 100);
+    expect(smallLoss, lessThan(perfect));
+    expect(largeLoss, lessThan(smallLoss));
+    expect(MoveAnalysis.estimateAccuracyFromWinChanceLoss(2), 0);
+    expect(MoveAnalysis.estimateAccuracyFromWinChanceLoss(double.nan), 0);
+  });
+
   test('converts engine evaluations to side-to-move winning chances', () {
     const equal = EngineEvaluation(
       whiteCentipawns: 0,

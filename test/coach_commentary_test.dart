@@ -56,7 +56,7 @@ void main() {
       expect(message, contains('d4'));
       expect(message, isNot(contains('75 cp')));
       expect(message, isNot(contains('d5')));
-      expect(message.split('.').length, lessThanOrEqualTo(3));
+      expect(message.length, lessThan(220));
     }
   });
 
@@ -70,7 +70,55 @@ void main() {
       expect(message, contains('d4'));
       expect(message, isNot(contains('cp')));
       expect(message, isNot(contains('d5')));
-      expect(message.split('.').length, lessThanOrEqualTo(3));
+      expect(message.length, lessThan(220));
+    }
+  });
+
+  test('best-move advice explains a forcing move without dumping the PV', () {
+    final checkingMove = MoveAnalysis(
+      move: move,
+      quality: MoveQuality.mistake,
+      centipawnLoss: 75,
+      bestMove: 'h8h7',
+      bestMoveSan: 'Qh7#',
+      bestLineSan: const ['Qh7#', 'Kxh7'],
+      before: before,
+      after: after,
+      accuracyEstimate: 60,
+    );
+    final advice = commentary.bestMoveReason(Coach.all.first, checkingMove);
+
+    expect(advice, contains('Qh7#'));
+    expect(advice, contains('checkmate'));
+    expect(advice, isNot(contains('Kxh7')));
+  });
+
+  test('coach summaries focus on the largest swing in their own voice', () {
+    const game = ChessGame(
+      white: 'White',
+      black: 'Black',
+      result: '*',
+      date: 'Unknown date',
+      event: 'Imported game',
+      timeControl: 'Unknown',
+      initialFen: 'start',
+      positions: ['start', 'after'],
+      moves: [move],
+      rawPgn: '',
+    );
+    final report = AnalysisReport(
+      game: game,
+      evaluations: const [before, after],
+      moveAnalyses: const [analysis],
+      analysisTime: Duration.zero,
+    );
+    final summaries =
+        Coach.all.map((coach) => commentary.summary(coach, report)).toList();
+
+    expect(summaries.toSet(), hasLength(Coach.all.length));
+    for (final summary in summaries) {
+      expect(summary, contains('Nf3'));
+      expect(summary.length, lessThan(220));
     }
   });
 

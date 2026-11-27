@@ -1,8 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:chessmemo/app.dart';
+import 'package:chessmemo/widgets/chess_board.dart';
 
 void main() {
+  testWidgets('home preview smoothly advances through the sample game', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const ChessMemoApp(initialCoachId: 'bob'));
+    await tester.pumpAndSettle();
+
+    final boardBefore = tester.widget<ChessBoard>(find.byType(ChessBoard));
+    expect(boardBefore.animatedMove, isNull);
+
+    await tester.pump(const Duration(seconds: 2));
+    final boardAfter = tester.widget<ChessBoard>(find.byType(ChessBoard));
+
+    expect(boardAfter.fen, isNot(boardBefore.fen));
+    expect(boardAfter.animatedMove, 'e2e4');
+    expect(boardAfter.transitionFromFen, boardBefore.fen);
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('home is English and opens the PGN import sheet', (tester) async {
     await tester.pumpWidget(const ChessMemoApp(initialCoachId: 'bob'));
     await tester.pumpAndSettle();

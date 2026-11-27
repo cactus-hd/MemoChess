@@ -40,9 +40,10 @@ class _ChessBoardState extends State<ChessBoard>
     with SingleTickerProviderStateMixin {
   late final AnimationController _moveController = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 260),
+    duration: const Duration(milliseconds: 310),
   )..addStatusListener(_onAnimationStatus);
   List<_PieceMotion> _motions = const [];
+  List<_CapturedPiece> _captures = const [];
 
   @override
   void didUpdateWidget(covariant ChessBoard oldWidget) {
@@ -54,6 +55,7 @@ class _ChessBoardState extends State<ChessBoard>
     } else {
       _moveController.stop();
       _motions = const [];
+      _captures = const [];
     }
   }
 
@@ -65,7 +67,10 @@ class _ChessBoardState extends State<ChessBoard>
 
   void _onAnimationStatus(AnimationStatus status) {
     if (status == AnimationStatus.completed && mounted) {
-      setState(() => _motions = const []);
+      setState(() {
+        _motions = const [];
+        _captures = const [];
+      });
     }
   }
 
@@ -109,6 +114,21 @@ class _ChessBoardState extends State<ChessBoard>
 
     if (newPieces.where((piece) => piece.index == to).isEmpty) return;
     _motions = motions;
+    final captureIndex =
+        oldPieces.any((piece) => piece.index == to)
+            ? to
+            : movingPiece.first.symbol == 'p' && from % 8 != to % 8
+            ? (from ~/ 8) * 8 + to % 8
+            : null;
+    _captures =
+        captureIndex == null
+            ? const []
+            : oldPieces
+                .where((piece) => piece.index == captureIndex)
+                .map(
+                  (piece) => _CapturedPiece(piece: piece, index: captureIndex),
+                )
+                .toList(growable: false);
     _moveController.forward(from: 0);
   }
 
@@ -129,6 +149,13 @@ class _ChessBoardState extends State<ChessBoard>
           decoration: BoxDecoration(
             color: const Color(0xFF6D543C),
             border: Border.all(color: AppColors.border, width: 1),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.accent.withValues(alpha: 0.10),
+                blurRadius: 18,
+                spreadRadius: 1,
+              ),
+            ],
           ),
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -149,9 +176,9 @@ class _ChessBoardState extends State<ChessBoard>
                           ),
                         ),
                         if (from != null)
-                          _highlight(from, cell, const Color(0x7757C46F)),
+                          _highlight(from, cell, _lastMoveHighlightColor),
                         if (to != null)
-                          _highlight(to, cell, const Color(0x7757C46F)),
+                          _highlight(to, cell, _lastMoveHighlightColor),
                         if (arrowFrom != null && arrowTo != null)
                           Positioned.fill(
                             child: CustomPaint(
@@ -166,6 +193,9 @@ class _ChessBoardState extends State<ChessBoard>
                               (piece) => !movingTargets.contains(piece.index),
                             )
                             .map((piece) => _positionPiece(piece, cell)),
+                        ..._captures.map(
+                          (capture) => _capturedPiece(capture, cell),
+                        ),
                         ..._motions.map((motion) => _movingPiece(motion, cell)),
                         if (to != null && widget.moveRatingAsset != null)
                           _moveRatingBadge(to, cell),
@@ -180,6 +210,12 @@ class _ChessBoardState extends State<ChessBoard>
     );
   }
 
+  Color get _lastMoveHighlightColor {
+    final progress = _moveController.isAnimating ? _moveController.value : 1.0;
+    final alpha = (74 + 48 * progress).round();
+    return Color.fromARGB(alpha, 87, 196, 111);
+  }
+
   Widget _positionPiece(_BoardPiece piece, double cell) {
     final index = _displayIndex(piece.index);
     return Positioned(
@@ -191,8 +227,26 @@ class _ChessBoardState extends State<ChessBoard>
     );
   }
 
+  Widget _capturedPiece(_CapturedPiece capture, double cell) {
+    final index = _displayIndex(capture.index);
+    final progress = _moveController.value;
+    return Positioned(
+      left: index % 8 * cell,
+      top: index ~/ 8 * cell,
+      width: cell,
+      height: cell,
+      child: Opacity(
+        opacity: (1 - progress).clamp(0.0, 1.0),
+        child: Transform.scale(
+          scale: 1 - progress * 0.18,
+          child: _pieceImage(capture.piece, cell),
+        ),
+      ),
+    );
+  }
+
   Widget _movingPiece(_PieceMotion motion, double cell) {
-    final progress = Curves.easeOutCubic.transform(_moveController.value);
+    final progress = Curves.easeInOutCubic.transform(_moveController.value);
     final from = _displayIndex(motion.fromIndex);
     final to = _displayIndex(motion.toIndex);
     final file = (from % 8) + ((to % 8) - (from % 8)) * progress;
@@ -208,32 +262,37 @@ class _ChessBoardState extends State<ChessBoard>
 
   Widget _moveRatingBadge(int index, double cell) {
     final size = (cell * 0.34).clamp(16.0, 27.0).toDouble();
+    final scale =
+        _moveController.isAnimating ? 0.84 + 0.16 * _moveController.value : 1.0;
     return Positioned(
       left: (index % 8 + 0.67) * cell - size / 2,
       top: (index ~/ 8 + 0.03) * cell - size / 2,
       width: size,
       height: size,
-      child: Tooltip(
-        message: widget.moveRatingLabel ?? 'Move rating',
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: AppColors.surface,
-            border: Border.all(color: Colors.white, width: 1.5),
-            boxShadow: const [
-              BoxShadow(
-                color: Colors.black45,
-                blurRadius: 4,
-                offset: Offset(0, 2),
+      child: Transform.scale(
+        scale: scale,
+        child: Tooltip(
+          message: widget.moveRatingLabel ?? 'Move rating',
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.surface,
+              border: Border.all(color: Colors.white, width: 1.5),
+              boxShadow: const [
+                BoxShadow(
+                  color: Colors.black45,
+                  blurRadius: 4,
+                  offset: Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(1),
+              child: Image.asset(
+                widget.moveRatingAsset!,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(1),
-            child: Image.asset(
-              widget.moveRatingAsset!,
-              fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => const SizedBox.shrink(),
             ),
           ),
         ),
@@ -396,6 +455,13 @@ class _BoardPiece {
   final int index;
   final String side;
   final String symbol;
+}
+
+class _CapturedPiece {
+  const _CapturedPiece({required this.piece, required this.index});
+
+  final _BoardPiece piece;
+  final int index;
 }
 
 class _MoveArrowPainter extends CustomPainter {

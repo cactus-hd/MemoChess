@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -21,10 +22,26 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen>
+    with SingleTickerProviderStateMixin {
   late Coach _coach = widget.coach;
   final TextEditingController _pgnController = TextEditingController();
+  late final AnimationController _entryController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 600),
+  );
+  late final CurvedAnimation _entryCurve = CurvedAnimation(
+    parent: _entryController,
+    curve: Curves.easeOutCubic,
+  );
+  late final Animation<Offset> _entrySlide = Tween<Offset>(
+    begin: const Offset(0, 0.025),
+    end: Offset.zero,
+  ).animate(_entryCurve);
   bool _isOpening = false;
+  bool _animationsDisabled = false;
+  int _previewPly = 0;
+  Timer? _previewTimer;
   int _moveTimeMs = 300;
   int _multiPv = 1;
 
@@ -37,11 +54,55 @@ class _HomeScreenState extends State<HomeScreen> {
 [TimeControl "300+0"]
 
 1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 10. d4 Nbd7 *''';
+  late final ChessGame _previewGame = const PgnParserService().parse(
+    _samplePgn,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _entryController.forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _animationsDisabled = MediaQuery.of(context).disableAnimations;
+    if (_animationsDisabled) {
+      _pausePreview();
+      _entryController.value = 1;
+    } else {
+      _startPreview();
+    }
+  }
 
   @override
   void dispose() {
+    _pausePreview();
+    _entryCurve.dispose();
+    _entryController.dispose();
     _pgnController.dispose();
     super.dispose();
+  }
+
+  void _startPreview() {
+    if (!mounted ||
+        _animationsDisabled ||
+        _isOpening ||
+        _previewTimer != null) {
+      return;
+    }
+    _previewTimer = Timer.periodic(const Duration(milliseconds: 1900), (_) {
+      if (!mounted || _isOpening) return;
+      setState(() {
+        _previewPly = (_previewPly + 1) % (_previewGame.moves.length + 1);
+      });
+    });
+  }
+
+  void _pausePreview() {
+    _previewTimer?.cancel();
+    _previewTimer = null;
   }
 
   Future<void> _pasteFromClipboard() async {
@@ -64,6 +125,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _analyse() async {
     if (_isOpening) return;
+    _pausePreview();
     FocusScope.of(context).unfocus();
     setState(() => _isOpening = true);
     try {
@@ -87,26 +149,35 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (error) {
       _message('Could not import this game: $error');
     } finally {
-      if (mounted) setState(() => _isOpening = false);
+      if (mounted) {
+        setState(() => _isOpening = false);
+        _startPreview();
+      }
     }
   }
 
   Future<void> _changeCoach() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder:
-            (_) => CoachSelectionScreen(
-              initialCoachId: _coach.id,
-              onCoachSelected: (coach) {
-                setState(() => _coach = coach);
-                widget.onCoachChanged?.call(coach);
-              },
-            ),
-      ),
-    );
+    _pausePreview();
+    try {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder:
+              (_) => CoachSelectionScreen(
+                initialCoachId: _coach.id,
+                onCoachSelected: (coach) {
+                  setState(() => _coach = coach);
+                  widget.onCoachChanged?.call(coach);
+                },
+              ),
+        ),
+      );
+    } finally {
+      _startPreview();
+    }
   }
 
   Future<void> _openImport() async {
+    _pausePreview();
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -267,7 +338,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-    );
+    ).whenComplete(_startPreview);
   }
 
   Widget _analysisPreset(String title, String subtitle, int value) {
@@ -348,70 +419,82 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 620),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final compact = constraints.maxHeight < 700;
-                return Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    20,
-                    compact ? 12 : 18,
-                    20,
-                    compact ? 12 : 18,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _topBar(),
-                      SizedBox(height: compact ? 18 : 26),
-                      const Text(
-                        'Make your next move better.',
-                        style: TextStyle(
-                          fontSize: 25,
-                          height: 1.1,
-                          fontWeight: FontWeight.w900,
-                        ),
+        child: FadeTransition(
+          opacity: _entryCurve,
+          child: SlideTransition(
+            position: _entrySlide,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 620),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final compact = constraints.maxHeight < 700;
+                    return Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        20,
+                        compact ? 12 : 18,
+                        20,
+                        compact ? 12 : 18,
                       ),
-                      const SizedBox(height: 7),
-                      const Text(
-                        'Import a PGN and focus on the moments that mattered.',
-                        style: TextStyle(
-                          color: AppColors.muted,
-                          fontSize: 13,
-                          height: 1.4,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _topBar(),
+                          SizedBox(height: compact ? 18 : 26),
+                          const Text(
+                            'Make your next move better.',
+                            style: TextStyle(
+                              fontSize: 25,
+                              height: 1.1,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 7),
+                          const Text(
+                            'Import a PGN and focus on the moments that mattered.',
+                            style: TextStyle(
+                              color: AppColors.muted,
+                              fontSize: 13,
+                              height: 1.4,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Expanded(child: _boardPreview()),
+                          SizedBox(height: compact ? 10 : 15),
+                          _coachCard(),
+                          const SizedBox(height: 12),
+                          FilledButton.icon(
+                            onPressed: _openImport,
+                            icon: const Icon(Icons.file_upload_outlined),
+                            label: const Text('Review a game'),
+                          ),
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: () {
+                              _pgnController.text = _samplePgn;
+                              _analyse();
+                            },
+                            icon: const Icon(
+                              Icons.play_arrow_rounded,
+                              size: 20,
+                            ),
+                            label: const Text('Explore a sample game'),
+                          ),
+                          const SizedBox(height: 10),
+                          const Text(
+                            'Stockfish analysis runs on your device.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: AppColors.muted,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 14),
-                      Expanded(child: _boardPreview()),
-                      SizedBox(height: compact ? 10 : 15),
-                      _coachCard(),
-                      const SizedBox(height: 12),
-                      FilledButton.icon(
-                        onPressed: _openImport,
-                        icon: const Icon(Icons.file_upload_outlined),
-                        label: const Text('Review a game'),
-                      ),
-                      const SizedBox(height: 8),
-                      OutlinedButton.icon(
-                        onPressed: () {
-                          _pgnController.text = _samplePgn;
-                          _analyse();
-                        },
-                        icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                        label: const Text('Explore a sample game'),
-                      ),
-                      const SizedBox(height: 10),
-                      const Text(
-                        'Stockfish analysis runs on your device.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: AppColors.muted, fontSize: 10),
-                      ),
-                    ],
-                  ),
-                );
-              },
+                    );
+                  },
+                ),
+              ),
             ),
           ),
         ),
@@ -454,12 +537,21 @@ class _HomeScreenState extends State<HomeScreen> {
               onTap: _changeCoach,
               child: Padding(
                 padding: const EdgeInsets.all(4),
-                child: CircleAvatar(
-                  radius: 18,
-                  backgroundColor: _coach.color.withValues(alpha: 0.14),
-                  child: Image.asset(
-                    _coach.asset,
-                    filterQuality: FilterQuality.none,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 260),
+                  transitionBuilder:
+                      (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: ScaleTransition(scale: animation, child: child),
+                      ),
+                  child: CircleAvatar(
+                    key: ValueKey(_coach.id),
+                    radius: 18,
+                    backgroundColor: _coach.color.withValues(alpha: 0.14),
+                    child: Image.asset(
+                      _coach.asset,
+                      filterQuality: FilterQuality.none,
+                    ),
                   ),
                 ),
               ),
@@ -471,6 +563,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _boardPreview() {
+    final previewMove =
+        _previewPly == 0 ? null : _previewGame.moves[_previewPly - 1];
     return LayoutBuilder(
       builder: (context, constraints) {
         final side =
@@ -480,11 +574,76 @@ class _HomeScreenState extends State<HomeScreen> {
         return Center(
           child: SizedBox.square(
             dimension: side,
-            child: const ChessBoard(
-              fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
-              boardAsset: 'assets/boards/green.png',
-              pieceSet: 'main',
-              showCoordinates: false,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ChessBoard(
+                  fen: _previewGame.positions[_previewPly],
+                  boardAsset: 'assets/boards/green.png',
+                  pieceSet: 'main',
+                  showCoordinates: false,
+                  lastMove: previewMove?.uci,
+                  transitionFromFen: previewMove?.fenBefore,
+                  animatedMove: previewMove?.uci,
+                ),
+                if (previewMove != null)
+                  Positioned(
+                    left: 10,
+                    bottom: 10,
+                    child: IgnorePointer(
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        transitionBuilder:
+                            (child, animation) => FadeTransition(
+                              opacity: animation,
+                              child: SlideTransition(
+                                position: Tween<Offset>(
+                                  begin: const Offset(0, 0.15),
+                                  end: Offset.zero,
+                                ).animate(animation),
+                                child: child,
+                              ),
+                            ),
+                        child: DecoratedBox(
+                          key: ValueKey(
+                            '${previewMove.moveNumber}-${previewMove.uci}',
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.background.withValues(alpha: 0.88),
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(
+                              color: AppColors.accent.withValues(alpha: 0.55),
+                            ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 6,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.play_circle_outline_rounded,
+                                  color: AppColors.accent,
+                                  size: 15,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  '${previewMove.moveNumber}${previewMove.isWhite ? '.' : '...'} ${previewMove.san}',
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         );
