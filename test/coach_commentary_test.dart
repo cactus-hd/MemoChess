@@ -2,9 +2,12 @@ import 'package:chessmemo/models/chess_game.dart';
 import 'package:chessmemo/models/coach.dart';
 import 'package:chessmemo/models/game_analysis.dart';
 import 'package:chessmemo/services/coach_commentary.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   const commentary = CoachCommentary();
 
   const move = ChessMove(
@@ -82,5 +85,13 @@ void main() {
           .every((coach) => coach.asset.startsWith('assets/coach/')),
       isTrue,
     );
+  });
+
+  test('every coach has a bundled voice preview', () async {
+    for (final coach in Coach.all) {
+      expect(coach.voiceAsset, startsWith('assets/coach/voices/'));
+      final voice = await rootBundle.load(coach.voiceAsset);
+      expect(voice.lengthInBytes, greaterThan(0), reason: coach.name);
+    }
   });
 }

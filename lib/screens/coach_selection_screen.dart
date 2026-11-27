@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/app_theme.dart';
 import '../models/coach.dart';
+import '../services/coach_voice_preview_service.dart';
 
 class CoachSelectionScreen extends StatefulWidget {
   const CoachSelectionScreen({
@@ -24,6 +27,7 @@ class _CoachSelectionScreenState extends State<CoachSelectionScreen> {
   late final PageController _pages;
   late int _selectedIndex;
   bool _saving = false;
+  final CoachVoicePreviewService _voicePreview = CoachVoicePreviewService();
 
   Coach get _selected => Coach.all[_selectedIndex];
 
@@ -40,7 +44,12 @@ class _CoachSelectionScreenState extends State<CoachSelectionScreen> {
   @override
   void dispose() {
     _pages.dispose();
+    unawaited(_voicePreview.dispose());
     super.dispose();
+  }
+
+  void _previewVoice(Coach coach) {
+    unawaited(_voicePreview.play(coach.voiceAsset));
   }
 
   Future<void> _continue() async {
@@ -121,88 +130,93 @@ class _CoachSelectionScreenState extends State<CoachSelectionScreen> {
                     child: PageView.builder(
                       controller: _pages,
                       itemCount: Coach.all.length,
-                      onPageChanged:
-                          (index) => setState(() => _selectedIndex = index),
+                      onPageChanged: (index) {
+                        setState(() => _selectedIndex = index);
+                        _previewVoice(Coach.all[index]);
+                      },
                       itemBuilder: (context, index) {
                         final coach = Coach.all[index];
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 8),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 220),
-                            padding: EdgeInsets.all(compact ? 14 : 22),
-                            decoration: BoxDecoration(
-                              color: AppColors.surface,
-                              borderRadius: BorderRadius.circular(26),
-                              border: Border.all(
-                                color: coach.color.withValues(alpha: 0.55),
+                          child: MouseRegion(
+                            onEnter: (_) => _previewVoice(coach),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              padding: EdgeInsets.all(compact ? 14 : 22),
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                borderRadius: BorderRadius.circular(26),
+                                border: Border.all(
+                                  color: coach.color.withValues(alpha: 0.55),
+                                ),
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    coach.color.withValues(alpha: 0.12),
+                                    AppColors.surface,
+                                    AppColors.surface,
+                                  ],
+                                ),
                               ),
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  coach.color.withValues(alpha: 0.12),
-                                  AppColors.surface,
-                                  AppColors.surface,
-                                ],
-                              ),
-                            ),
-                            child: LayoutBuilder(
-                              builder: (context, constraints) {
-                                final imageHeight =
-                                    (constraints.maxHeight *
-                                            (compact ? 0.46 : 0.57))
-                                        .clamp(
-                                          compact ? 85.0 : 150.0,
-                                          compact ? 190.0 : 280.0,
-                                        )
-                                        .toDouble();
-                                return Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    SizedBox(
-                                      height: imageHeight,
-                                      child: Image.asset(
-                                        coach.asset,
-                                        fit: BoxFit.contain,
-                                        filterQuality: FilterQuality.none,
-                                      ),
-                                    ),
-                                    SizedBox(height: compact ? 8 : 15),
-                                    Text(
-                                      coach.name,
-                                      textDirection: TextDirection.ltr,
-                                      style: TextStyle(
-                                        fontSize: compact ? 20 : 24,
-                                        fontWeight: FontWeight.w900,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 5),
-                                    Text(
-                                      coach.title,
-                                      style: TextStyle(
-                                        color: coach.color,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                    SizedBox(height: compact ? 7 : 13),
-                                    ConstrainedBox(
-                                      constraints: const BoxConstraints(
-                                        maxWidth: 330,
-                                      ),
-                                      child: Text(
-                                        coach.intro,
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          color: AppColors.muted,
-                                          fontSize: compact ? 12 : 14,
-                                          height: compact ? 1.35 : 1.55,
+                              child: LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final imageHeight =
+                                      (constraints.maxHeight *
+                                              (compact ? 0.46 : 0.57))
+                                          .clamp(
+                                            compact ? 85.0 : 150.0,
+                                            compact ? 190.0 : 280.0,
+                                          )
+                                          .toDouble();
+                                  return Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      SizedBox(
+                                        height: imageHeight,
+                                        child: Image.asset(
+                                          coach.asset,
+                                          fit: BoxFit.contain,
+                                          filterQuality: FilterQuality.none,
                                         ),
                                       ),
-                                    ),
-                                  ],
-                                );
-                              },
+                                      SizedBox(height: compact ? 8 : 15),
+                                      Text(
+                                        coach.name,
+                                        textDirection: TextDirection.ltr,
+                                        style: TextStyle(
+                                          fontSize: compact ? 20 : 24,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 5),
+                                      Text(
+                                        coach.title,
+                                        style: TextStyle(
+                                          color: coach.color,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      SizedBox(height: compact ? 7 : 13),
+                                      ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 330,
+                                        ),
+                                        child: Text(
+                                          coach.intro,
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            color: AppColors.muted,
+                                            fontSize: compact ? 12 : 14,
+                                            height: compact ? 1.35 : 1.55,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                },
+                              ),
                             ),
                           ),
                         );

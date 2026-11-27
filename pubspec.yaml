@@ -25,6 +25,7 @@ flutter:
   assets:
     - assets/logo.png
     - assets/coach/
+    - assets/coach/voices/
     - assets/boards/
     - assets/sounds/
     - assets/pieces/classic/
