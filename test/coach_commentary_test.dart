@@ -18,6 +18,18 @@ void main() {
     isWhite: true,
     moveNumber: 1,
   );
+  const game = ChessGame(
+    white: 'White',
+    black: 'Black',
+    result: '*',
+    date: 'Unknown date',
+    event: 'Imported game',
+    timeControl: 'Unknown',
+    initialFen: 'start',
+    positions: ['start', 'after'],
+    moves: [move],
+    rawPgn: '',
+  );
   const before = EngineEvaluation(
     whiteCentipawns: 35,
     rawScore: 35,
@@ -57,9 +69,18 @@ void main() {
       expect(message, isNot(contains('75 cp')));
       expect(message.length, lessThan(220));
     }
-    expect(feedback.first, contains('slightly better to slightly worse'));
+    expect(
+      feedback.first,
+      contains('slightly favorable range to the slightly unfavorable range'),
+    );
     expect(feedback[2], contains('0.75 pawns'));
     expect(feedback[5], contains('Two routes'));
+    expect(feedback[0], startsWith('No excuses'));
+    expect(feedback[1], contains('Uh-oh'));
+    expect(feedback[2], contains('Snack emergency'));
+    expect(feedback[3], contains('be firm'));
+    expect(feedback[4], contains('Critical moment'));
+    expect(feedback[6], contains('my dear'));
   });
 
   test(
@@ -111,7 +132,13 @@ void main() {
       expect(message, isNotEmpty);
       expect(message.length, lessThan(220));
     }
-    expect(feedback[2], contains('0.00 pawns lost'));
+    expect(feedback[2], contains('0.00 pawns'));
+    expect(feedback[0], startsWith('Good.'));
+    expect(feedback[1], contains('Yesss'));
+    expect(feedback[2], startsWith('Snack report'));
+    expect(feedback[3], contains('meets the standard'));
+    expect(feedback[4], contains('build an advantage'));
+    expect(feedback[6], startsWith('Darling'));
   });
 
   test('best-move advice stays concise and avoids raw engine lines', () {
@@ -125,6 +152,12 @@ void main() {
       expect(message, isNot(contains('cp')));
       expect(message.length, lessThan(220));
     }
+    expect(advice[0], startsWith('No free pass'));
+    expect(advice[1], contains('victory flap'));
+    expect(advice[2], startsWith('Hungry verdict'));
+    expect(advice[3], startsWith('I’ll be direct'));
+    expect(advice[4], startsWith('Here’s the tactical point'));
+    expect(advice[6], startsWith('A more graceful choice'));
   });
 
   test('best-move advice explains a forcing move without dumping the PV', () {
@@ -147,18 +180,6 @@ void main() {
   });
 
   test('coach summaries focus on the largest swing in their own voice', () {
-    const game = ChessGame(
-      white: 'White',
-      black: 'Black',
-      result: '*',
-      date: 'Unknown date',
-      event: 'Imported game',
-      timeControl: 'Unknown',
-      initialFen: 'start',
-      positions: ['start', 'after'],
-      moves: [move],
-      rawPgn: '',
-    );
     final report = AnalysisReport(
       game: game,
       evaluations: const [before, after],
@@ -171,6 +192,40 @@ void main() {
     expect(summaries.toSet(), hasLength(Coach.all.length));
     for (final summary in summaries) {
       expect(summary, contains('Nf3'));
+      expect(summary.length, lessThan(220));
+    }
+    expect(summaries[0], contains('No excuses'));
+    expect(summaries[1], contains('tumble'));
+    expect(summaries[2], contains('grab a snack'));
+    expect(summaries[3], contains('I expect you'));
+    expect(summaries[4], contains('calculate the reply'));
+    expect(summaries[6], startsWith('Darling'));
+  });
+
+  test('every coach has a distinct summary when the game had no big swing', () {
+    const steadyMove = MoveAnalysis(
+      move: move,
+      quality: MoveQuality.best,
+      centipawnLoss: 0,
+      bestMove: 'g1f3',
+      bestMoveSan: 'Nf3',
+      bestLineSan: ['Nf3'],
+      before: before,
+      after: before,
+      accuracyEstimate: 100,
+    );
+    final report = AnalysisReport(
+      game: game,
+      evaluations: const [before, before],
+      moveAnalyses: const [steadyMove],
+      analysisTime: Duration.zero,
+    );
+    final summaries =
+        Coach.all.map((coach) => commentary.summary(coach, report)).toList();
+
+    expect(summaries.toSet(), hasLength(Coach.all.length));
+    for (final summary in summaries) {
+      expect(summary, isNotEmpty);
       expect(summary.length, lessThan(220));
     }
   });
@@ -186,6 +241,15 @@ void main() {
           .every((coach) => coach.asset.startsWith('assets/coach/')),
       isTrue,
     );
+  });
+
+  test('coach profiles clearly identify their requested personalities', () {
+    expect(Coach.byId('bob')!.style, contains('Strict'));
+    expect(Coach.byId('nilla')!.style, contains('strict'));
+    expect(Coach.byId('khook')!.style, contains('goofy'));
+    expect(Coach.byId('peanut')!.style, contains('hungry'));
+    expect(Coach.byId('gotham')!.style, contains('tactical'));
+    expect(Coach.byId('ms_wilson')!.style, contains('romantic'));
   });
 
   test('every coach has a bundled voice preview', () async {

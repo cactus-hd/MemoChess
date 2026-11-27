@@ -108,13 +108,13 @@ void main() {
 
     expect(find.text('Choose your coach'), findsOneWidget);
     expect(find.text('1 / 7'), findsOneWidget);
-    expect(find.text('The Hype Coach'), findsOneWidget);
+    expect(find.text('The No-Excuses Coach'), findsOneWidget);
 
     await tester.drag(find.text('Bob the Parrot'), const Offset(-500, 0));
     await tester.pumpAndSettle();
 
     expect(find.text('2 / 7'), findsOneWidget);
-    expect(find.text('The Easygoing Coach'), findsOneWidget);
+    expect(find.text('The Goofy Firecracker'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
