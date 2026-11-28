@@ -32,6 +32,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
   Object? _error;
   bool _loading = true;
   int _completed = 0;
+  int _currentNodes = 0;
+  int _currentDepth = 0;
   int _selectedPly = 0;
   int _selectedTab = 0;
   int _selectedLineRank = 1;
@@ -73,6 +75,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
       _error = null;
       _report = null;
       _completed = 0;
+      _currentNodes = 0;
+      _currentDepth = 0;
       _selectedPly = 0;
       _showBestMove = false;
       _isPlaying = false;
@@ -88,9 +92,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
     try {
       final report = await analyzer.analyze(
         widget.game,
-        onProgress: (completed, total) {
+        onProgress: (completed, total, nodes, depth) {
           if (!mounted) return;
-          setState(() => _completed = completed);
+          setState(() {
+            _completed = completed;
+            _currentNodes = nodes;
+            _currentDepth = depth;
+          });
         },
       );
       if (!mounted) return;
@@ -347,7 +355,17 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   Widget _loadingView() {
     final total = widget.game.positions.length;
-    final progress = total == 0 ? 0.0 : _completed / total;
+    final positionProgress =
+        (_currentNodes / GameAnalyzer.analysisNodeBudget)
+            .clamp(0.0, 1.0)
+            .toDouble();
+    final progress =
+        total == 0
+            ? 0.0
+            : ((_completed + positionProgress) / total)
+                .clamp(0.0, 1.0)
+                .toDouble();
+    final currentPosition = math.min(_completed + 1, total);
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
@@ -402,7 +420,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
               ),
               const SizedBox(height: 10),
               Text(
-                '$_completed of $total positions',
+                _currentDepth == 0 && _currentNodes == 0
+                    ? '$_completed of $total positions · preparing $currentPosition'
+                    : 'Position $currentPosition of $total · depth $_currentDepth · $_currentNodes / ${GameAnalyzer.analysisNodeBudget} nodes',
                 style: const TextStyle(
                   color: AppColors.accent,
                   fontSize: 12,

@@ -46,7 +46,9 @@ void main() {
     );
     expect(find.text('Consistent on-device analysis'), findsOneWidget);
     expect(
-      find.text('Stockfish 19 · fixed depth 18 · 3 lines · on device'),
+      find.text(
+        'Stockfish 19 · fixed 20k nodes/position · 3 lines · on device',
+      ),
       findsOneWidget,
     );
     expect(find.text('Analyze game'), findsOneWidget);

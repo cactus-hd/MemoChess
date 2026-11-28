@@ -13,6 +13,7 @@ class GameAnalyzer {
       'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
   static String get analysisProfileDescription =>
       StockfishService.profileDescription;
+  static int get analysisNodeBudget => StockfishService.analysisNodeBudget;
 
   StockfishService? _engine;
   bool _cancelled = false;
@@ -24,7 +25,7 @@ class GameAnalyzer {
 
   Future<AnalysisReport> analyze(
     ChessGame game, {
-    void Function(int completed, int total)? onProgress,
+    void Function(int completed, int total, int nodes, int depth)? onProgress,
   }) async {
     final stopwatch = Stopwatch()..start();
     _cancelled = false;
@@ -37,14 +38,20 @@ class GameAnalyzer {
       final total = game.positions.length;
       for (var index = 0; index < total; index++) {
         if (_cancelled) throw const AnalysisCancelledException();
+        onProgress?.call(index, total, 0, 0);
         final fen = game.positions[index];
         final position = Chess.fromSetup(Setup.parseFen(fen));
         final evaluation =
             position.isCheckmate
                 ? _checkmateEvaluation(fen)
-                : await engine.analyseFen(fen);
+                : await engine.analyseFen(
+                  fen,
+                  onProgress:
+                      (depth, nodes) =>
+                          onProgress?.call(index, total, nodes, depth),
+                );
         evaluations.add(evaluation);
-        onProgress?.call(index + 1, total);
+        onProgress?.call(index + 1, total, 0, 0);
       }
 
       final moveAnalyses = <MoveAnalysis>[];
@@ -147,7 +154,7 @@ class GameAnalyzer {
       isMate: true,
       bestMove: null,
       variation: const [],
-      depth: StockfishService.analysisDepth,
+      depth: 0,
       isTerminalMate: true,
     );
   }

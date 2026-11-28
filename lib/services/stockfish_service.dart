@@ -7,17 +7,19 @@ import 'package:multistockfish/multistockfish.dart';
 import '../models/game_analysis.dart';
 
 class StockfishService {
-  static const analysisDepth = 18;
+  static const analysisNodeBudget = 20000;
   static const variationCount = 3;
   static const profileDescription =
-      'Stockfish 19 · fixed depth 18 · 3 lines · on device';
-  static const _searchTimeout = Duration(seconds: 120);
+      'Stockfish 19 · fixed 20k nodes/position · 3 lines · on device';
+  static const _searchTimeout = Duration(seconds: 30);
 
   Stockfish? _engine;
   Completer<void>? _engineReady;
   Completer<EngineEvaluation>? _activeSearch;
+  void Function(int depth, int nodes)? _searchProgress;
   final Map<int, _VariationState> _latestLines = {};
   int _latestDepth = 0;
+  int _lastProgressNodes = 0;
   String _currentFenTurn = 'w';
   bool _cancelRequested = false;
 
@@ -63,6 +65,12 @@ class StockfishService {
       final depth = int.tryParse(depthMatch?.group(1) ?? '0') ?? 0;
       if (depthMatch == null) return;
       _latestDepth = math.max(_latestDepth, depth);
+      final nodesMatch = RegExp(r'\bnodes\s+(\d+)').firstMatch(message);
+      final nodes = int.tryParse(nodesMatch?.group(1) ?? '') ?? 0;
+      if (nodes > _lastProgressNodes) {
+        _lastProgressNodes = nodes;
+        _searchProgress?.call(depth, nodes);
+      }
 
       final rankMatch = RegExp(r'\bmultipv\s+(\d+)').firstMatch(message);
       final rank = int.tryParse(rankMatch?.group(1) ?? '1') ?? 1;
@@ -198,7 +206,10 @@ class StockfishService {
     }
   }
 
-  Future<EngineEvaluation> analyseFen(String fen) async {
+  Future<EngineEvaluation> analyseFen(
+    String fen, {
+    void Function(int depth, int nodes)? onProgress,
+  }) async {
     final engine = _engine;
     if (engine == null) throw StateError('Stockfish has not been started.');
     if (_activeSearch != null && !_activeSearch!.isCompleted) {
@@ -209,13 +220,15 @@ class StockfishService {
     await _waitUntilReady(engine);
     _latestLines.clear();
     _latestDepth = 0;
+    _lastProgressNodes = 0;
     final fenParts = fen.trim().split(RegExp(r'\s+'));
     _currentFenTurn = fenParts.length > 1 ? fenParts[1] : 'w';
+    _searchProgress = onProgress;
     final completer = Completer<EngineEvaluation>();
     _activeSearch = completer;
 
     engine.stdin = 'position fen $fen';
-    engine.stdin = 'go depth $analysisDepth';
+    engine.stdin = 'go nodes $analysisNodeBudget';
 
     try {
       return await completer.future.timeout(
@@ -223,12 +236,13 @@ class StockfishService {
         onTimeout: () {
           engine.stdin = 'stop';
           throw TimeoutException(
-            'Stockfish did not finish depth $analysisDepth in time.',
+            'Stockfish did not finish its $analysisNodeBudget-node search in time.',
           );
         },
       );
     } finally {
       if (identical(_activeSearch, completer)) _activeSearch = null;
+      _searchProgress = null;
     }
   }
 
