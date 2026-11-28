@@ -69,18 +69,10 @@ void main() {
       expect(message, isNot(contains('75 cp')));
       expect(message.length, lessThan(220));
     }
-    expect(
-      feedback.first,
-      contains('slightly favorable range to the slightly unfavorable range'),
-    );
-    expect(feedback[2], contains('0.75 pawns'));
-    expect(feedback[5], contains('Two routes'));
-    expect(feedback[0], startsWith('No excuses'));
-    expect(feedback[1], contains('Uh-oh'));
-    expect(feedback[2], contains('Snack emergency'));
+    expect(feedback[0], contains('Critical moment'));
+    expect(feedback[1], contains('Two routes'));
+    expect(feedback[2], contains('my dear'));
     expect(feedback[3], contains('be firm'));
-    expect(feedback[4], contains('Critical moment'));
-    expect(feedback[6], contains('my dear'));
   });
 
   test(
@@ -132,13 +124,10 @@ void main() {
       expect(message, isNotEmpty);
       expect(message.length, lessThan(220));
     }
-    expect(feedback[2], contains('0.00 pawns'));
-    expect(feedback[0], startsWith('Good.'));
-    expect(feedback[1], contains('Yesss'));
-    expect(feedback[2], startsWith('Snack report'));
+    expect(feedback[0], contains('build an advantage'));
+    expect(feedback[1], startsWith('Plot twist'));
+    expect(feedback[2], startsWith('Darling'));
     expect(feedback[3], contains('meets the standard'));
-    expect(feedback[4], contains('build an advantage'));
-    expect(feedback[6], startsWith('Darling'));
   });
 
   test('best-move advice stays concise and avoids raw engine lines', () {
@@ -152,12 +141,10 @@ void main() {
       expect(message, isNot(contains('cp')));
       expect(message.length, lessThan(220));
     }
-    expect(advice[0], startsWith('No free pass'));
-    expect(advice[1], contains('victory flap'));
-    expect(advice[2], startsWith('Hungry verdict'));
+    expect(advice[0], startsWith('Here’s the tactical point'));
+    expect(advice[1], startsWith('What if you tried'));
+    expect(advice[2], startsWith('A more graceful choice'));
     expect(advice[3], startsWith('I’ll be direct'));
-    expect(advice[4], startsWith('Here’s the tactical point'));
-    expect(advice[6], startsWith('A more graceful choice'));
   });
 
   test('best-move advice explains a forcing move without dumping the PV', () {
@@ -194,12 +181,10 @@ void main() {
       expect(summary, contains('Nf3'));
       expect(summary.length, lessThan(220));
     }
-    expect(summaries[0], contains('No excuses'));
-    expect(summaries[1], contains('tumble'));
-    expect(summaries[2], contains('grab a snack'));
+    expect(summaries[0], contains('calculate the reply'));
+    expect(summaries[1], contains('Try solving'));
+    expect(summaries[2], startsWith('Darling'));
     expect(summaries[3], contains('I expect you'));
-    expect(summaries[4], contains('calculate the reply'));
-    expect(summaries[6], startsWith('Darling'));
   });
 
   test('every coach has a distinct summary when the game had no big swing', () {
@@ -243,20 +228,39 @@ void main() {
     );
   });
 
-  test('coach profiles clearly identify their requested personalities', () {
-    expect(Coach.byId('bob')!.style, contains('Strict'));
+  test('only the four coaches with rating voice sets are selectable', () {
+    expect(Coach.all.map((coach) => coach.id), [
+      'gotham',
+      'gugugulab',
+      'ms_wilson',
+      'nilla',
+    ]);
+    expect(Coach.byId('bob'), isNull);
+    expect(Coach.byId('khook'), isNull);
+    expect(Coach.byId('peanut'), isNull);
+  });
+
+  test('active coach profiles have the expected styles', () {
     expect(Coach.byId('nilla')!.style, contains('strict'));
-    expect(Coach.byId('khook')!.style, contains('goofy'));
-    expect(Coach.byId('peanut')!.style, contains('hungry'));
     expect(Coach.byId('gotham')!.style, contains('tactical'));
+    expect(Coach.byId('gugugulab')!.style, contains('imaginative'));
     expect(Coach.byId('ms_wilson')!.style, contains('romantic'));
   });
 
-  test('every coach has a bundled voice preview', () async {
-    for (final coach in Coach.all) {
-      expect(coach.voiceAsset, startsWith('assets/coach/voices/'));
-      final voice = await rootBundle.load(coach.voiceAsset);
-      expect(voice.lengthInBytes, greaterThan(0), reason: coach.name);
-    }
-  });
+  test(
+    'every active coach has previews and all move-rating clips bundled',
+    () async {
+      for (final coach in Coach.all) {
+        expect(coach.voiceAsset, startsWith('assets/coach/voices/'));
+        final voice = await rootBundle.load(coach.voiceAsset);
+        expect(voice.lengthInBytes, greaterThan(0), reason: coach.name);
+        for (final rating in MoveQuality.values) {
+          final ratingAsset =
+              '${coach.ratingVoiceDirectory}/${rating.assetName}.mp3';
+          final clip = await rootBundle.load(ratingAsset);
+          expect(clip.lengthInBytes, greaterThan(0), reason: ratingAsset);
+        }
+      }
+    },
+  );
 }

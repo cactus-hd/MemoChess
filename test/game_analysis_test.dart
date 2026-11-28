@@ -21,13 +21,13 @@ ChessGame gameWithTimeControl(String timeControl) => ChessGame(
 
 void main() {
   group('MoveQuality.fromWinChanceShift', () {
-    test('uses the engine choice and Lichess-style winning-chance bands', () {
+    test('uses the Lichess expected-score loss thresholds', () {
       expect(
         MoveQuality.fromWinChanceShift(
           hasBetterMove: true,
           isBestMove: true,
           before: 0.4,
-          after: -0.5,
+          after: 0.39,
         ),
         MoveQuality.best,
       );
@@ -35,8 +35,8 @@ void main() {
         MoveQuality.fromWinChanceShift(
           hasBetterMove: true,
           isBestMove: false,
-          before: 0,
-          after: -0.049,
+          before: 0.4,
+          after: 0.301,
         ),
         MoveQuality.good,
       );
@@ -44,8 +44,8 @@ void main() {
         MoveQuality.fromWinChanceShift(
           hasBetterMove: true,
           isBestMove: false,
-          before: 0.3,
-          after: 0.23,
+          before: 0.4,
+          after: 0.3,
         ),
         MoveQuality.inaccuracy,
       );
@@ -53,31 +53,31 @@ void main() {
         MoveQuality.fromWinChanceShift(
           hasBetterMove: true,
           isBestMove: false,
-          before: 0.3,
-          after: 0.18,
+          before: 0.4,
+          after: 0.2,
         ),
         MoveQuality.mistake,
       );
       expect(
         MoveQuality.fromWinChanceShift(
           hasBetterMove: true,
-          isBestMove: false,
+          isBestMove: true,
           before: 0.4,
-          after: 0.15,
+          after: 0.1,
         ),
         MoveQuality.blunder,
       );
     });
 
     test(
-      'does not call a suboptimal move a mistake if the position stays won',
+      'does not overrate small losses or invent a blunder without a best move',
       () {
         expect(
           MoveQuality.fromWinChanceShift(
             hasBetterMove: true,
             isBestMove: false,
             before: 0.9,
-            after: 0.6,
+            after: 0.801,
           ),
           MoveQuality.good,
         );
@@ -93,17 +93,17 @@ void main() {
       },
     );
 
-    test('recognizes special ratings and missed wins', () {
+    test('keeps special ratings selective and detects only missed wins', () {
       MoveQuality classify({
         bool isBookMove = false,
         bool isBrilliantMove = false,
         bool isGreatMove = false,
         bool isMiss = false,
         double before = 0.2,
-        double after = 0.1,
+        double after = 0.2,
       }) => MoveQuality.fromWinChanceShift(
         hasBetterMove: true,
-        isBestMove: false,
+        isBestMove: isBrilliantMove || isGreatMove,
         isBookMove: isBookMove,
         isBrilliantMove: isBrilliantMove,
         isGreatMove: isGreatMove,
@@ -115,8 +115,25 @@ void main() {
       expect(classify(isBookMove: true), MoveQuality.book);
       expect(classify(isBrilliantMove: true), MoveQuality.brilliant);
       expect(classify(isGreatMove: true), MoveQuality.great);
-      expect(classify(isMiss: true, before: 0.8, after: 0.4), MoveQuality.miss);
+      expect(classify(isMiss: true, before: 0.9, after: 0.4), MoveQuality.miss);
+      expect(
+        classify(isMiss: true, before: 0.7, after: 0.39),
+        MoveQuality.blunder,
+      );
       expect(classify(before: 0.4, after: 0.39), MoveQuality.excellent);
+    });
+
+    test('does not call a lossy engine top move best or brilliant', () {
+      expect(
+        MoveQuality.fromWinChanceShift(
+          hasBetterMove: true,
+          isBestMove: true,
+          isBrilliantMove: true,
+          before: 0.9,
+          after: 0.5,
+        ),
+        MoveQuality.blunder,
+      );
     });
   });
 
@@ -126,7 +143,7 @@ void main() {
     final largeLoss = MoveAnalysis.estimateAccuracyFromWinChanceLoss(0.5);
 
     expect(perfect, 100);
-    expect(smallLoss, lessThan(perfect));
+    expect(smallLoss, lessThanOrEqualTo(perfect));
     expect(largeLoss, lessThan(smallLoss));
     expect(MoveAnalysis.estimateAccuracyFromWinChanceLoss(2), 0);
     expect(MoveAnalysis.estimateAccuracyFromWinChanceLoss(double.nan), 0);
@@ -153,6 +170,40 @@ void main() {
     expect(equal.winningChances(true), closeTo(0, 0.0001));
     expect(whiteAdvantage.winningChances(true), greaterThan(0));
     expect(whiteAdvantage.winningChances(false), lessThan(0));
+  });
+
+  test('treats every forced mate as the same decisive win probability', () {
+    const mateInOne = EngineEvaluation(
+      whiteCentipawns: 99900,
+      rawScore: 1,
+      isMate: true,
+      bestMove: 'a1a8',
+      variation: ['a1a8'],
+      depth: 20,
+    );
+    const mateInTen = EngineEvaluation(
+      whiteCentipawns: 99000,
+      rawScore: 10,
+      isMate: true,
+      bestMove: 'a1a8',
+      variation: ['a1a8'],
+      depth: 20,
+    );
+    const blackMateInThree = EngineEvaluation(
+      whiteCentipawns: -99700,
+      rawScore: -3,
+      isMate: true,
+      bestMove: 'a1a8',
+      variation: ['a1a8'],
+      depth: 20,
+    );
+
+    expect(
+      mateInOne.winningChances(true),
+      closeTo(mateInTen.winningChances(true), 0.000001),
+    );
+    expect(mateInOne.winningChances(true), greaterThan(0.95));
+    expect(blackMateInThree.winningChances(true), lessThan(-0.95));
   });
 
   group('ChessGame game mode', () {

@@ -7,7 +7,7 @@ void main() {
   testWidgets('home preview smoothly advances through the sample game', (
     tester,
   ) async {
-    await tester.pumpWidget(const ChessMemoApp(initialCoachId: 'bob'));
+    await tester.pumpWidget(const ChessMemoApp(initialCoachId: 'gotham'));
     await tester.pumpAndSettle();
 
     final boardBefore = tester.widget<ChessBoard>(find.byType(ChessBoard));
@@ -24,7 +24,7 @@ void main() {
   });
 
   testWidgets('home is English and opens the PGN import sheet', (tester) async {
-    await tester.pumpWidget(const ChessMemoApp(initialCoachId: 'bob'));
+    await tester.pumpWidget(const ChessMemoApp(initialCoachId: 'gotham'));
     await tester.pumpAndSettle();
 
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
@@ -99,22 +99,22 @@ void main() {
   testWidgets('home exposes the active coach and coach selection', (
     tester,
   ) async {
-    await tester.pumpWidget(const ChessMemoApp(initialCoachId: 'bob'));
+    await tester.pumpWidget(const ChessMemoApp(initialCoachId: 'gotham'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Bob the Parrot'), findsOneWidget);
+    expect(find.text('Gotham Chess'), findsOneWidget);
     await tester.tap(find.byTooltip('Change coach'));
     await tester.pumpAndSettle();
 
     expect(find.text('Choose your coach'), findsOneWidget);
-    expect(find.text('1 / 7'), findsOneWidget);
-    expect(find.text('The No-Excuses Coach'), findsOneWidget);
+    expect(find.text('1 / 4'), findsOneWidget);
+    expect(find.text('The Tactical Showman'), findsOneWidget);
 
-    await tester.drag(find.text('Bob the Parrot'), const Offset(-500, 0));
+    await tester.drag(find.text('Gotham Chess'), const Offset(-500, 0));
     await tester.pumpAndSettle();
 
-    expect(find.text('2 / 7'), findsOneWidget);
-    expect(find.text('The Goofy Firecracker'), findsOneWidget);
+    expect(find.text('2 / 4'), findsOneWidget);
+    expect(find.text('The Creative Challenger'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

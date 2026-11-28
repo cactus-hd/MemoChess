@@ -7,9 +7,6 @@ class CoachCommentary {
 
   String headline(Coach coach) {
     return switch (coach.id) {
-      'bob' => 'Standards first. Let’s review.',
-      'khook' => 'Ooh! Let’s inspect this chess thing!',
-      'peanut' => 'The snack-sized position report',
       'nilla' => 'I’ll be kind—and I’ll be honest.',
       'gotham' => 'Critical position. Eyes on the tactics.',
       'gugugulab' => 'What would you try next?',
@@ -19,14 +16,7 @@ class CoachCommentary {
   }
 
   String welcome(Coach coach, ChessGame game) {
-    final moves = game.moves.length;
     return switch (coach.id) {
-      'bob' =>
-        '$moves moves to review. We’ll judge each choice honestly and fix what needs fixing—no skipping the hard positions.',
-      'khook' =>
-        'Ooh, $moves moves! I’m ready! Wait, which side has the snacks? Let’s inspect one position at a time!',
-      'peanut' =>
-        '${game.positions.length} positions! I packed a snack. Pick a move and I’ll measure the pawn loss before lunch.',
       'nilla' =>
         'You showed up; good. Now I expect honest work: we’ll name the missed ideas and practise them until they stick.',
       'gotham' =>
@@ -47,22 +37,9 @@ class CoachCommentary {
     final change = _positionChange(analysis);
     final reply = _bestReply(analysis);
     final continuation = _continuation(candidate, reply);
-    final pawnLoss = (analysis.centipawnLoss / 100).toStringAsFixed(2);
     final moveAction = _moveAction(move);
 
     return switch (coach.id) {
-      'bob' =>
-        positive
-            ? 'Good. $move kept the standard: $change. Now calculate the opponent’s best reply before moving.'
-            : 'No excuses: after $move, $change. The engine’s choice was ${candidate ?? 'the top line'}; rewind, name the missed threat, and try again.',
-      'khook' =>
-        positive
-            ? 'Yesss, $move! The board did the thing: $change. I’m doing a victory flap—what’s the opponent’s best reply?'
-            : 'Uh-oh, $move made the position wobble: $change. The engine likes ${candidate ?? 'another plan'}; my knight was looking for snacks. What changes in that line?',
-      'peanut' =>
-        positive
-            ? 'Snack report: $move cost $pawnLoss pawns of evaluation; $change. Best line: $continuation. I’ll save the peanuts—check their reply.'
-            : 'Snack emergency: $move dropped $pawnLoss pawns; $change. Best line: $continuation. Chew on what the candidate changes.',
       'nilla' =>
         positive
             ? 'Good. $move meets the standard: $change. Keep it up by naming the opponent’s best reply, too.'
@@ -94,18 +71,7 @@ class CoachCommentary {
 
     final idea = _engineIdea(recommendation);
     final move = analysis.move.san;
-    final reply = _bestReply(analysis);
-    final followUp =
-        reply == null
-            ? 'then find their strongest reply'
-            : 'then expect $reply';
     return switch (coach.id) {
-      'bob' =>
-        'No free pass: $recommendation is stronger than $move because it $idea. Replay it and name the threat before you move.',
-      'khook' =>
-        'Ooh, try $recommendation instead of $move! It $idea; I did a tiny victory flap. What can they play next?',
-      'peanut' =>
-        'Hungry verdict: $recommendation over $move—it $idea. The line goes $recommendation, $followUp. Then I snack.',
       'nilla' =>
         'I’ll be direct: $recommendation is the better choice than $move; it $idea. Replay the difference and write it down.',
       'gotham' =>
@@ -131,12 +97,6 @@ class CoachCommentary {
     }
     if (turningPoint.winningChancesLoss < 0.02) {
       return switch (coach.id) {
-        'bob' =>
-          'No major swing to hide from. Review one costly decision and correct the calculation before your next game.',
-        'khook' =>
-          'No giant crash—woo! The game stayed steady. Pick a move and let’s see if I can find a snack in the position.',
-        'peanut' =>
-          'The eval stayed steady: White ${report.whiteAccuracy}%, Black ${report.blackAccuracy}%. I’ll review a move while I refuel.',
         'nilla' =>
           'No decisive collapse, good. Still, keep the standard high: review one move and write the habit you’ll improve.',
         'gotham' =>
@@ -154,12 +114,6 @@ class CoachCommentary {
         '${turningPoint.move.isWhite ? '.' : '...'} ${turningPoint.move.san}';
     final candidate = turningPoint.bestMoveSan;
     return switch (coach.id) {
-      'bob' =>
-        'Biggest loss: $played. No excuses—rewind, identify the missed threat, and make the correction stick.',
-      'khook' =>
-        'Start at $played—whoa, that eval took a tumble! Let’s find ${candidate ?? 'the engine’s idea'} before I fall off my chair.',
-      'peanut' =>
-        'Largest swing: $played. White ${report.whiteAccuracy}%, Black ${report.blackAccuracy}%; compare ${candidate ?? 'the engine line'} while I grab a snack.',
       'nilla' =>
         'Start with $played. I expect you to name the missed idea and practise it; effort is good, improvement is the standard.',
       'gotham' =>

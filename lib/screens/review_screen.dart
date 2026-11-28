@@ -8,6 +8,7 @@ import '../models/chess_game.dart';
 import '../models/coach.dart';
 import '../models/game_analysis.dart';
 import '../services/coach_commentary.dart';
+import '../services/coach_move_voice_service.dart';
 import '../services/game_analyzer.dart';
 import '../services/review_sound_service.dart';
 import '../widgets/chess_board.dart';
@@ -55,6 +56,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
   Timer? _replayTimer;
   GameAnalyzer? _activeAnalyzer;
   final ReviewSoundService _soundService = ReviewSoundService();
+  final CoachMoveVoiceService _coachVoiceService = CoachMoveVoiceService();
 
   @override
   void initState() {
@@ -68,6 +70,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     _activeAnalyzer?.cancel();
     _selectedPlyListenable.dispose();
     unawaited(_soundService.dispose());
+    unawaited(_coachVoiceService.dispose());
     super.dispose();
   }
 
@@ -143,6 +146,17 @@ class _ReviewScreenState extends State<ReviewScreen> {
       final move = widget.game.moves[nextPly].uci;
       if (move.length >= 4) {
         animationMove = '${move.substring(2, 4)}${move.substring(0, 2)}';
+      }
+    }
+    if (_soundEnabled && nextPly > 0) {
+      final moveAnalyses = _report?.moveAnalyses;
+      if (moveAnalyses != null && nextPly <= moveAnalyses.length) {
+        unawaited(
+          _coachVoiceService.playRating(
+            widget.coach,
+            moveAnalyses[nextPly - 1].quality,
+          ),
+        );
       }
     }
     setState(() {

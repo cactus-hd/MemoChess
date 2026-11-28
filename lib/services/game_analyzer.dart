@@ -68,7 +68,7 @@ class GameAnalyzer {
             .clamp(0.0, 2.0);
         final isBookMove =
             game.initialFen == _standardStartFen &&
-            winningChancesLoss < 0.11 &&
+            winningChancesLoss < 0.02 &&
             openingBook.isBookMove(sans, index);
         final isBrilliantMove =
             isBest &&
@@ -76,9 +76,10 @@ class GameAnalyzer {
             _isConfirmedSacrifice(move, after);
         final isGreatMove =
             isBest &&
-            winningChancesLoss < 0.05 &&
-            _isGreatMove(before, after, move.isWhite);
-        final isMiss = winningChancesBefore >= 0.5 && winningChancesAfter < 0.5;
+            winningChancesLoss < 0.02 &&
+            _isGreatMove(before, move.isWhite);
+        final isMiss =
+            winningChancesBefore >= 0.85 && winningChancesAfter < 0.5;
         final quality = MoveQuality.fromWinChanceShift(
           hasBetterMove: bestMove != null,
           isBestMove: isBest,
@@ -135,18 +136,18 @@ class GameAnalyzer {
     }
   }
 
-  bool _isGreatMove(
-    EngineEvaluation before,
-    EngineEvaluation after,
-    bool isWhite,
-  ) {
+  bool _isGreatMove(EngineEvaluation before, bool isWhite) {
     final beforeChances = before.winningChances(isWhite);
-    final afterChances = after.winningChances(isWhite);
-    if (beforeChances <= -0.3 && afterChances >= -0.1) return true;
-
+    if (beforeChances > 0.15) return false;
+    EngineVariation? bestLine;
     for (final line in before.alternativeLines) {
+      if (line.rank == 1) bestLine = line;
       if (line.rank == 2) {
-        return beforeChances - line.winningChances(isWhite) >= 0.12;
+        final bestChances = bestLine?.winningChances(isWhite) ?? beforeChances;
+        final secondBestChances = line.winningChances(isWhite);
+        return bestChances >= -0.12 &&
+            secondBestChances <= -0.3 &&
+            bestChances - secondBestChances >= 0.2;
       }
     }
     return false;

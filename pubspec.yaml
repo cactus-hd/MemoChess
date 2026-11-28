@@ -26,6 +26,10 @@ flutter:
     - assets/logo.png
     - assets/coach/
     - assets/coach/voices/
+    - assets/coach/voices/gothamchess/
+    - assets/coach/voices/gugu gulab/
+    - assets/coach/voices/ms.wilson/
+    - assets/coach/voices/nilla/
     - assets/boards/
     - assets/sounds/
     - assets/pieces/classic/

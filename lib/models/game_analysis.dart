@@ -31,24 +31,31 @@ enum MoveQuality {
     required double before,
     required double after,
   }) {
-    if (isBookMove) return MoveQuality.book;
-    if (isBrilliantMove) return MoveQuality.brilliant;
-    if (isGreatMove) return MoveQuality.great;
-
     final shift = before - after;
-    if (isMiss && hasBetterMove && !isBestMove && shift >= 0.05) {
+    if (!shift.isFinite) return MoveQuality.good;
+    final loss = math.max(0, shift);
+
+    if (isBookMove && loss < 0.02) return MoveQuality.book;
+    if (isBrilliantMove && isBestMove && loss < 0.02) {
+      return MoveQuality.brilliant;
+    }
+    if (isGreatMove && isBestMove && loss < 0.02) return MoveQuality.great;
+    if (!hasBetterMove) return MoveQuality.good;
+    if (isMiss &&
+        hasBetterMove &&
+        !isBestMove &&
+        before >= 0.85 &&
+        after < 0.5) {
       return MoveQuality.miss;
     }
-    if (!hasBetterMove) return MoveQuality.good;
-    if (isBestMove) return MoveQuality.best;
 
-    if (shift < 0.02) return MoveQuality.excellent;
-    if (shift < 0.05 || (before >= 0.5 && after >= 0.5)) {
-      return MoveQuality.good;
-    }
-    if (shift < 0.11) return MoveQuality.inaccuracy;
-    if (shift < 0.24) return MoveQuality.mistake;
-    return MoveQuality.blunder;
+    // Lichess classifies expected-score losses at 10, 20, and 30 points.
+    if (loss >= 0.3) return MoveQuality.blunder;
+    if (loss >= 0.2) return MoveQuality.mistake;
+    if (loss >= 0.1) return MoveQuality.inaccuracy;
+    if (isBestMove && loss < 0.02) return MoveQuality.best;
+    if (loss < 0.02) return MoveQuality.excellent;
+    return MoveQuality.good;
   }
 }
 
@@ -134,9 +141,10 @@ double _winningChances(
   bool isMate,
   bool forWhite,
 ) {
+  // Forced mates map to the same decisive score in Lichess's win model.
   final score =
       isMate
-          ? (21 - math.min(10, rawScore.abs())) * 100 * (rawScore >= 0 ? 1 : -1)
+          ? 1000 * (rawScore >= 0 ? 1 : -1)
           : whiteCentipawns.clamp(-1000, 1000);
   final whiteChances = 2 / (1 + math.exp(-0.00368208 * score)) - 1;
   return forWhite ? whiteChances : -whiteChances;
@@ -172,7 +180,10 @@ class MoveAnalysis {
     if (!loss.isFinite) return 0;
     final percentagePointLoss = loss.clamp(0.0, 2.0) * 50;
     final estimate =
-        103.1668 * math.exp(-0.04354 * percentagePointLoss) - 3.1669;
+        103.1668100711649 *
+            math.exp(-0.04354415386753951 * percentagePointLoss) -
+        3.166924740191411 +
+        1;
     return estimate.round().clamp(0, 100).toInt();
   }
 

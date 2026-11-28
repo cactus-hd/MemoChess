@@ -9,6 +9,7 @@ class Coach {
     required this.title,
     required this.asset,
     required this.voiceAsset,
+    required this.ratingVoiceDirectory,
     required this.intro,
     required this.style,
     required this.color,
@@ -19,61 +20,19 @@ class Coach {
   final String title;
   final String asset;
   final String voiceAsset;
+  final String ratingVoiceDirectory;
   final String intro;
   final String style;
   final Color color;
 
   static const all = <Coach>[
     Coach(
-      id: 'bob',
-      name: 'Bob the Parrot',
-      title: 'The No-Excuses Coach',
-      asset: 'assets/coach/bob_parrot.png',
-      voiceAsset: 'assets/coach/voices/bob_parrot.mp3',
-      intro:
-          'Firm standards, honest feedback, and one concrete correction every game.',
-      style: 'Strict and direct',
-      color: AppColors.accent,
-    ),
-    Coach(
-      id: 'khook',
-      name: 'Khook',
-      title: 'The Goofy Firecracker',
-      asset: 'assets/coach/khook_duck.png',
-      voiceAsset: 'assets/coach/voices/khook_duck.mp3',
-      intro:
-          'Maximum excitement, silly detours, and surprisingly sharp chess reminders.',
-      style: 'Excitable and goofy',
-      color: AppColors.blue,
-    ),
-    Coach(
-      id: 'peanut',
-      name: 'Mr. Peanut',
-      title: 'The Hungry Analyst',
-      asset: 'assets/coach/mr_peanut.png',
-      voiceAsset: 'assets/coach/voices/mr_peanut.mp3',
-      intro:
-          'A round, snack-loving analyst who measures tactics in pawns and peanuts.',
-      style: 'Precise, hungry, and food-obsessed',
-      color: AppColors.warning,
-    ),
-    Coach(
-      id: 'nilla',
-      name: 'Nilla',
-      title: 'The Kind Taskmaster',
-      asset: 'assets/coach/nilla.png',
-      voiceAsset: 'assets/coach/voices/nilla.mp3',
-      intro:
-          'Warm encouragement, high standards, and no skipping the hard lessons.',
-      style: 'Supportive but strict',
-      color: AppColors.purple,
-    ),
-    Coach(
       id: 'gotham',
       name: 'Gotham Chess',
       title: 'The Tactical Showman',
       asset: 'assets/coach/gothamchess.png',
       voiceAsset: 'assets/coach/voices/gothamchess.mp3',
+      ratingVoiceDirectory: 'assets/coach/voices/gothamchess',
       intro:
           'Fast, dramatic lessons that turn a critical position into a clear calculation challenge.',
       style: 'Energetic, tactical, and theatrical',
@@ -85,6 +44,7 @@ class Coach {
       title: 'The Creative Challenger',
       asset: 'assets/coach/gugugulab.png',
       voiceAsset: 'assets/coach/voices/gugugulab.mp3',
+      ratingVoiceDirectory: 'assets/coach/voices/gugu gulab',
       intro:
           'Playful prompts that encourage curiosity, candidate moves, and practical ideas.',
       style: 'Curious and imaginative',
@@ -96,9 +56,22 @@ class Coach {
       title: 'The Elegant Charmer',
       asset: 'assets/coach/ms.wilson.png',
       voiceAsset: 'assets/coach/voices/ms.wilson.mp3',
+      ratingVoiceDirectory: 'assets/coach/voices/ms.wilson',
       intro:
           'A beautiful, graceful mentor with affectionate teasing and a little romance—with the chess lesson intact.',
       style: 'Warm and playfully romantic',
+      color: AppColors.purple,
+    ),
+    Coach(
+      id: 'nilla',
+      name: 'Nilla',
+      title: 'The Kind Taskmaster',
+      asset: 'assets/coach/nilla.png',
+      voiceAsset: 'assets/coach/voices/nilla.mp3',
+      ratingVoiceDirectory: 'assets/coach/voices/nilla',
+      intro:
+          'Warm encouragement, high standards, and no skipping the hard lessons.',
+      style: 'Supportive but strict',
       color: AppColors.purple,
     ),
   ];
