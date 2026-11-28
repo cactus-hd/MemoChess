@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'chess_game.dart';
+import 'lichess_accuracy.dart';
 
 enum MoveQuality {
   book('Book', 'book'),
@@ -20,38 +21,6 @@ enum MoveQuality {
   final String assetName;
 
   String get assetPath => 'assets/move_ratings/$assetName.png';
-
-  static MoveQuality fromWinChanceShift({
-    required bool hasBetterMove,
-    required bool isBestMove,
-    bool isBookMove = false,
-    bool isBrilliantMove = false,
-    bool isGreatMove = false,
-    bool isMiss = false,
-    required double before,
-    required double after,
-  }) {
-    final shift = before - after;
-    if (!shift.isFinite) return MoveQuality.good;
-    final loss = math.max(0, shift);
-
-    if (!hasBetterMove) return MoveQuality.good;
-    if (isBookMove && loss < 0.02) return MoveQuality.book;
-    if (isBrilliantMove && isBestMove && loss < 0.02) {
-      return MoveQuality.brilliant;
-    }
-    if (isGreatMove && isBestMove && loss < 0.02) return MoveQuality.great;
-    if (isMiss && !isBestMove && before >= 0.85 && after < 0.5) {
-      return MoveQuality.miss;
-    }
-
-    if (loss >= 0.3) return MoveQuality.blunder;
-    if (loss >= 0.2) return MoveQuality.mistake;
-    if (loss >= 0.1) return MoveQuality.inaccuracy;
-    if (isBestMove && loss < 0.1) return MoveQuality.best;
-    if (loss < 0.02) return MoveQuality.excellent;
-    return MoveQuality.good;
-  }
 }
 
 class EngineEvaluation {
@@ -64,6 +33,10 @@ class EngineEvaluation {
     required this.depth,
     this.alternativeLines = const [],
     this.isTerminalMate = false,
+    this.isTerminalDraw = false,
+    this.nodes = 0,
+    this.engineVersion = 'Stockfish 19',
+    this.profileId = 'stockfish-mobile-default',
   });
 
   /// Centipawn score from White's point of view. Mate scores are mapped to a
@@ -76,6 +49,10 @@ class EngineEvaluation {
   final int depth;
   final List<EngineVariation> alternativeLines;
   final bool isTerminalMate;
+  final bool isTerminalDraw;
+  final int nodes;
+  final String engineVersion;
+  final String profileId;
 
   int get normalizedCentipawns {
     if (isMate) return rawScore.sign.toInt() * 1000;
@@ -100,6 +77,13 @@ class EngineEvaluation {
   double winningChances(bool forWhite) {
     return _winningChances(whiteCentipawns, rawScore, isMate, forWhite);
   }
+
+  double winPercent(bool forWhite) {
+    final whitePercent = LichessAccuracy.winPercentFromWhiteCp(
+      normalizedCentipawns,
+    );
+    return forWhite ? whitePercent : 100 - whitePercent;
+  }
 }
 
 class EngineVariation {
@@ -111,6 +95,7 @@ class EngineVariation {
     required this.bestMove,
     required this.moves,
     required this.depth,
+    this.nodes = 0,
   });
 
   final int rank;
@@ -120,6 +105,7 @@ class EngineVariation {
   final String? bestMove;
   final List<String> moves;
   final int depth;
+  final int nodes;
 
   String get display {
     if (isMate) {
@@ -161,6 +147,20 @@ class MoveAnalysis {
     required this.before,
     required this.after,
     required this.accuracyEstimate,
+    this.expectedPointsBefore,
+    this.expectedPointsAfter,
+    this.expectedPointsLost,
+    this.expectedPointsModelId,
+    this.expectedPointsIsRatingAware = false,
+    this.expectedPointsIsFallback = true,
+    this.lichessWinPercentBefore,
+    this.lichessWinPercentAfter,
+    this.isEngineTopMove = false,
+    this.isBookMove = false,
+    this.bookSource,
+    this.specialReason,
+    this.classificationConfigVersion = 'chessmemo-v2-heuristics-1',
+    this.specialHeuristicsVersion = 'special-move-heuristics-1',
   });
 
   final ChessMove move;
@@ -172,6 +172,20 @@ class MoveAnalysis {
   final EngineEvaluation before;
   final EngineEvaluation after;
   final int accuracyEstimate;
+  final double? expectedPointsBefore;
+  final double? expectedPointsAfter;
+  final double? expectedPointsLost;
+  final String? expectedPointsModelId;
+  final bool expectedPointsIsRatingAware;
+  final bool expectedPointsIsFallback;
+  final double? lichessWinPercentBefore;
+  final double? lichessWinPercentAfter;
+  final bool isEngineTopMove;
+  final bool isBookMove;
+  final String? bookSource;
+  final String? specialReason;
+  final String classificationConfigVersion;
+  final String specialHeuristicsVersion;
 
   int get evaluationForMover =>
       move.isWhite ? after.whiteCentipawns : -after.whiteCentipawns;
@@ -211,8 +225,21 @@ class AnalysisReport {
   List<MoveAnalysis> get blackMoves =>
       moveAnalyses.where((m) => !m.move.isWhite).toList();
 
-  int get whiteAccuracy => _averageAccuracy(whiteMoves);
-  int get blackAccuracy => _averageAccuracy(blackMoves);
+  int get whiteAccuracy => _gameAccuracy(forWhite: true);
+  int get blackAccuracy => _gameAccuracy(forWhite: false);
+
+  String get expectedPointsModelId {
+    for (final move in moveAnalyses) {
+      final modelId = move.expectedPointsModelId;
+      if (modelId != null) return modelId;
+    }
+    return 'lichess-win-percent-proxy-v1';
+  }
+
+  bool get expectedPointsIsRatingAware =>
+      moveAnalyses.any((move) => move.expectedPointsIsRatingAware);
+  bool get usesExpectedPointsFallback =>
+      moveAnalyses.any((move) => move.expectedPointsIsFallback);
 
   int get bookMoves =>
       moveAnalyses.where((m) => m.quality == MoveQuality.book).length;
@@ -229,10 +256,15 @@ class AnalysisReport {
   int get inaccuracies =>
       moveAnalyses.where((m) => m.quality == MoveQuality.inaccuracy).length;
 
-  static int _averageAccuracy(List<MoveAnalysis> moves) {
-    if (moves.isEmpty) return 0;
-    return (moves.fold<int>(0, (sum, move) => sum + move.accuracyEstimate) /
-            moves.length)
-        .round();
+  int _gameAccuracy({required bool forWhite}) {
+    final winPercents = evaluations
+        .map<double?>((evaluation) => evaluation.winPercent(true))
+        .toList(growable: false);
+    final accuracy = LichessAccuracy.gameAccuracy(
+      whiteWinPercents: winPercents,
+      moverIsWhite: game.moves.map((move) => move.isWhite).toList(),
+      forWhite: forWhite,
+    );
+    return (accuracy ?? 0).round().clamp(0, 100).toInt();
   }
 }

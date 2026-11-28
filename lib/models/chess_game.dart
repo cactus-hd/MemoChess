@@ -30,6 +30,9 @@ class ChessGame {
     required this.positions,
     required this.moves,
     required this.rawPgn,
+    this.whiteElo,
+    this.blackElo,
+    this.variant,
   });
 
   final String white;
@@ -44,6 +47,9 @@ class ChessGame {
   final List<String> positions;
   final List<ChessMove> moves;
   final String rawPgn;
+  final int? whiteElo;
+  final int? blackElo;
+  final String? variant;
 
   int get plyCount => moves.length;
   int get fullMoveCount => (moves.length + 1) ~/ 2;

@@ -7,10 +7,11 @@ import 'package:multistockfish/multistockfish.dart';
 import '../models/game_analysis.dart';
 
 class StockfishService {
-  static const analysisNodeBudget = 20000;
-  static const variationCount = 3;
+  static const analysisNodeBudget = 8000;
+  static const deepAnalysisNodeBudget = 20000;
+  static const variationCount = 1;
   static const profileDescription =
-      'Stockfish 19 · fixed 20k nodes/position · 3 lines · on device';
+      'Stockfish 19 · 8k quick / 20k targeted nodes · 1 line · on device';
   static const _searchTimeout = Duration(seconds: 30);
 
   Stockfish? _engine;
@@ -20,6 +21,8 @@ class StockfishService {
   final Map<int, _VariationState> _latestLines = {};
   int _latestDepth = 0;
   int _lastProgressNodes = 0;
+  int _currentVariationCount = variationCount;
+  int _currentNodeBudget = analysisNodeBudget;
   String _currentFenTurn = 'w';
   bool _cancelRequested = false;
 
@@ -33,6 +36,7 @@ class StockfishService {
     engine.stdin = 'setoption name Threads value 1';
     engine.stdin = 'setoption name Hash value 32';
     engine.stdin = 'setoption name MultiPV value $variationCount';
+    engine.stdin = 'ucinewgame';
     await _waitUntilReady(engine);
     if (_cancelRequested) throw const AnalysisCancelledException();
   }
@@ -86,6 +90,11 @@ class StockfishService {
           ..moves = const []
           ..depth = depth;
       }
+      final variationNodesMatch = RegExp(
+        r'\bnodes\s+(\d+)',
+      ).firstMatch(message);
+      variation.nodes =
+          int.tryParse(variationNodesMatch?.group(1) ?? '') ?? variation.nodes;
       final scoreMatch = RegExp(
         r'\bscore\s+(cp|mate)\s+(-?\d+)',
       ).firstMatch(message);
@@ -116,6 +125,15 @@ class StockfishService {
       final principalIsMate = principal?.isMate ?? false;
       final terminalMate =
           bestMove == null && principalIsMate && principalScore == 0;
+      if (bestMove != null && principal?.score == null) {
+        pending.completeError(
+          StateError('Stockfish returned a best move without an evaluation.'),
+        );
+        _activeSearch = null;
+        return;
+      }
+      final terminalDraw =
+          bestMove == null && !terminalMate && principal?.score == null;
       final rawScore =
           terminalMate
               ? (_currentFenTurn == 'w' ? -1 : 1)
@@ -147,6 +165,7 @@ class StockfishService {
           rawScore: rawScore,
           isMate: principalIsMate,
           isTerminalMate: terminalMate,
+          isTerminalDraw: terminalDraw,
           bestMove: bestMove,
           variation:
               principalLine.isEmpty
@@ -154,6 +173,9 @@ class StockfishService {
                   : principalLine.first.moves,
           depth: principalDepth,
           alternativeLines: alternatives,
+          nodes: principal?.nodes ?? _lastProgressNodes,
+          profileId:
+              'stockfish-mobile-nodes-$_currentNodeBudget-multipv-$_currentVariationCount',
         ),
       );
       _activeSearch = null;
@@ -175,6 +197,7 @@ class StockfishService {
       bestMove: variation.moves.isEmpty ? null : variation.moves.first,
       moves: variation.moves,
       depth: variation.depth,
+      nodes: variation.nodes,
     );
   }
 
@@ -209,6 +232,10 @@ class StockfishService {
   Future<EngineEvaluation> analyseFen(
     String fen, {
     void Function(int depth, int nodes)? onProgress,
+    String? initialFen,
+    List<String> historyMoves = const [],
+    int nodeBudget = analysisNodeBudget,
+    int variationCount = StockfishService.variationCount,
   }) async {
     final engine = _engine;
     if (engine == null) throw StateError('Stockfish has not been started.');
@@ -216,8 +243,22 @@ class StockfishService {
       throw StateError('A Stockfish search is already running.');
     }
 
-    engine.stdin = 'ucinewgame';
-    await _waitUntilReady(engine);
+    if (variationCount < 1) {
+      throw ArgumentError.value(
+        variationCount,
+        'variationCount',
+        'Must be at least one.',
+      );
+    }
+    if (nodeBudget < 1) {
+      throw ArgumentError.value(nodeBudget, 'nodeBudget', 'Must be positive.');
+    }
+    _currentNodeBudget = nodeBudget;
+    if (_currentVariationCount != variationCount) {
+      engine.stdin = 'setoption name MultiPV value $variationCount';
+      await _waitUntilReady(engine);
+      _currentVariationCount = variationCount;
+    }
     _latestLines.clear();
     _latestDepth = 0;
     _lastProgressNodes = 0;
@@ -227,8 +268,12 @@ class StockfishService {
     final completer = Completer<EngineEvaluation>();
     _activeSearch = completer;
 
-    engine.stdin = 'position fen $fen';
-    engine.stdin = 'go nodes $analysisNodeBudget';
+    engine.stdin = positionCommand(
+      fen: fen,
+      initialFen: initialFen,
+      historyMoves: historyMoves,
+    );
+    engine.stdin = 'go nodes $nodeBudget';
 
     try {
       return await completer.future.timeout(
@@ -236,7 +281,7 @@ class StockfishService {
         onTimeout: () {
           engine.stdin = 'stop';
           throw TimeoutException(
-            'Stockfish did not finish its $analysisNodeBudget-node search in time.',
+            'Stockfish did not finish its $nodeBudget-node search in time.',
           );
         },
       );
@@ -244,6 +289,16 @@ class StockfishService {
       if (identical(_activeSearch, completer)) _activeSearch = null;
       _searchProgress = null;
     }
+  }
+
+  static String positionCommand({
+    required String fen,
+    String? initialFen,
+    List<String> historyMoves = const [],
+  }) {
+    final start = (initialFen ?? fen).trim();
+    if (historyMoves.isEmpty) return 'position fen $start';
+    return 'position fen $start moves ${historyMoves.join(' ')}';
   }
 
   Future<void> dispose() async {
@@ -272,6 +327,7 @@ class _VariationState {
   int? score;
   bool isMate = false;
   int depth = 0;
+  int nodes = 0;
   List<String> moves = const [];
 }
 
