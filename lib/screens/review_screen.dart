@@ -11,6 +11,7 @@ import '../services/coach_commentary.dart';
 import '../services/coach_move_voice_service.dart';
 import '../services/game_analyzer.dart';
 import '../services/review_sound_service.dart';
+import 'game_summary_screen.dart';
 import '../widgets/chess_board.dart';
 import '../widgets/evaluation_graph.dart';
 import '../widgets/game_mode_badge.dart';
@@ -252,8 +253,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Analysis insights',
-            onPressed: _report == null ? null : () => _openInsights(_report!),
+            tooltip: 'Game summary',
+            onPressed: _report == null ? null : () => _openSummary(_report!),
             icon: const Icon(Icons.analytics_outlined),
           ),
           PopupMenuButton<String>(
@@ -545,10 +546,25 @@ class _ReviewScreenState extends State<ReviewScreen> {
         _mobileCoachCard(report, selectedMove, evaluation),
         const SizedBox(height: 8),
         Expanded(
-          child: _boardWorkspace(selectedMove, evaluation, showToolbar: false),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: _boardWorkspace(
+              selectedMove,
+              evaluation,
+              showToolbar: false,
+            ),
+          ),
         ),
-        const SizedBox(height: 7),
-        _moveTimeline(report),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: _moveTimeline(report),
+        ),
         const SizedBox(height: 8),
         _mobileToolbar(report, selectedMove),
       ],
@@ -709,67 +725,133 @@ class _ReviewScreenState extends State<ReviewScreen> {
   }
 
   Widget _mobileToolbar(AnalysisReport report, MoveAnalysis? selectedMove) {
-    return Row(
-      children: [
-        _iconButton(
-          Icons.chevron_left_rounded,
-          () => _selectPly(_selectedPly - 1),
-          'Previous move',
-          disabled: _selectedPly == 0,
-        ),
-        const SizedBox(width: 5),
-        _iconButton(
-          _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-          _toggleReplay,
-          _isPlaying ? 'Pause replay' : 'Play replay',
-          disabled: report.moveAnalyses.isEmpty,
-        ),
-        const SizedBox(width: 8),
-        IconButton(
-          tooltip:
-              _showBestMove ? 'Hide best move' : 'Show best move and reason',
-          onPressed:
-              selectedMove == null || selectedMove.bestMove == null
-                  ? null
-                  : _toggleBestMove,
-          visualDensity: VisualDensity.compact,
-          color: _showBestMove ? AppColors.accent : null,
-          icon: const Icon(Icons.lightbulb_outline_rounded, size: 20),
-        ),
-        const SizedBox(width: 4),
-        Expanded(
-          child: Text(
-            selectedMove == null
-                ? 'Starting position'
-                : '${selectedMove.move.moveNumber}${selectedMove.move.isWhite ? '.' : '...'} ${selectedMove.move.san}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+    return Container(
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          _mobileAction(
+            icon: Icons.memory_rounded,
+            label: 'Engine',
+            onPressed:
+                _selectedPly == 0
+                    ? null
+                    : () => _openInsights(report, initialTab: 3),
           ),
-        ),
-        const SizedBox(width: 5),
-        FilledButton.icon(
-          onPressed:
-              _selectedPly >= report.moveAnalyses.length
-                  ? null
-                  : () => _selectPly(_selectedPly + 1),
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-            minimumSize: const Size(40, 40),
-            textStyle: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w900,
+          _mobileAction(
+            icon: Icons.lightbulb_outline_rounded,
+            label: 'Best',
+            selected: _showBestMove,
+            onPressed: selectedMove?.bestMove == null ? null : _toggleBestMove,
+          ),
+          _mobileAction(
+            icon: _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+            label: _isPlaying ? 'Pause' : 'Replay',
+            onPressed: report.moveAnalyses.isEmpty ? null : _toggleReplay,
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            flex: 2,
+            child: FilledButton.icon(
+              onPressed:
+                  _selectedPly >= report.moveAnalyses.length
+                      ? null
+                      : () => _selectPly(_selectedPly + 1),
+              icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+              label: const Text('Next'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(54),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
             ),
           ),
-          icon: const Icon(Icons.arrow_forward_rounded, size: 16),
-          label: const Text('Next'),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
-  Future<void> _openInsights(AnalysisReport report) {
-    var sheetTab = _selectedTab;
+  Widget _mobileAction({
+    required IconData icon,
+    required String label,
+    required VoidCallback? onPressed,
+    bool selected = false,
+  }) {
+    final enabled = onPressed != null;
+    return Expanded(
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        label: label,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(13),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            height: 54,
+            decoration: BoxDecoration(
+              color:
+                  selected
+                      ? AppColors.accent.withValues(alpha: 0.12)
+                      : Colors.transparent,
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 19,
+                  color:
+                      !enabled
+                          ? AppColors.muted.withValues(alpha: 0.5)
+                          : selected
+                          ? AppColors.accent
+                          : AppColors.text,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: enabled ? AppColors.text : AppColors.muted,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openSummary(AnalysisReport report) async {
+    final selectedPly = await Navigator.of(context).push<int>(
+      MaterialPageRoute<int>(
+        builder:
+            (_) => GameSummaryScreen(
+              report: report,
+              coach: widget.coach,
+              initialPly: _selectedPly,
+            ),
+      ),
+    );
+    if (selectedPly != null && mounted) _selectPly(selectedPly);
+  }
+
+  Future<void> _openInsights(AnalysisReport report, {int? initialTab}) {
+    var sheetTab = initialTab ?? _selectedTab;
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
