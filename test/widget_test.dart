@@ -44,55 +44,15 @@ void main() {
       find.text('Paste a PGN from Chess.com or another chess site.'),
       findsOneWidget,
     );
+    expect(find.text('Consistent on-device analysis'), findsOneWidget);
+    expect(
+      find.text('Stockfish 19 · fixed depth 18 · 3 lines · on device'),
+      findsOneWidget,
+    );
     expect(find.text('Analyze game'), findsOneWidget);
-    BoxDecoration depthDecoration(String key) =>
-        tester.widget<AnimatedContainer>(find.byKey(ValueKey(key))).decoration
-            as BoxDecoration;
-    final balancedBefore = depthDecoration('analysis-depth-Balanced');
-    final deepBefore = depthDecoration('analysis-depth-Deep');
-
-    await tester.tap(find.text('Deep'));
-    await tester.pumpAndSettle();
-    expect(
-      depthDecoration('analysis-depth-Balanced'),
-      isNot(equals(balancedBefore)),
-    );
-    expect(depthDecoration('analysis-depth-Deep'), isNot(equals(deepBefore)));
-
-    final oneLineBefore =
-        tester
-                .widget<AnimatedContainer>(
-                  find.byKey(const ValueKey('engine-lines-1')),
-                )
-                .decoration
-            as BoxDecoration;
-    final twoLinesBefore =
-        tester
-                .widget<AnimatedContainer>(
-                  find.byKey(const ValueKey('engine-lines-2')),
-                )
-                .decoration
-            as BoxDecoration;
-    await tester.tap(find.text('1 line'));
-    await tester.pumpAndSettle();
-    expect(
-      (tester
-              .widget<AnimatedContainer>(
-                find.byKey(const ValueKey('engine-lines-1')),
-              )
-              .decoration
-          as BoxDecoration),
-      isNot(equals(oneLineBefore)),
-    );
-    expect(
-      (tester
-              .widget<AnimatedContainer>(
-                find.byKey(const ValueKey('engine-lines-2')),
-              )
-              .decoration
-          as BoxDecoration),
-      isNot(equals(twoLinesBefore)),
-    );
+    for (final option in ['Quick', 'Balanced', 'Deep', '1 line', '2 lines']) {
+      expect(find.text(option), findsNothing);
+    }
     expect(tester.takeException(), isNull);
   });
 

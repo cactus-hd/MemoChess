@@ -7,6 +7,12 @@ import 'package:multistockfish/multistockfish.dart';
 import '../models/game_analysis.dart';
 
 class StockfishService {
+  static const analysisDepth = 18;
+  static const variationCount = 3;
+  static const profileDescription =
+      'Stockfish 19 · fixed depth 18 · 3 lines · on device';
+  static const _searchTimeout = Duration(seconds: 120);
+
   Stockfish? _engine;
   Completer<void>? _engineReady;
   Completer<EngineEvaluation>? _activeSearch;
@@ -15,24 +21,29 @@ class StockfishService {
   String _currentFenTurn = 'w';
   bool _cancelRequested = false;
 
-  Future<void> start({int multiPv = 1}) async {
-    if (multiPv < 1 || multiPv > 3) {
-      throw ArgumentError.value(multiPv, 'multiPv', 'Must be between 1 and 3.');
-    }
+  Future<void> start() async {
     if (_engine != null) return;
 
     final engine = await Stockfish.create(onStdout: _handleOutput);
     _engine = engine;
     if (_cancelRequested) throw const AnalysisCancelledException();
 
-    engine.stdin = 'setoption name Threads value 2';
-    engine.stdin = 'setoption name Hash value 64';
-    engine.stdin = 'setoption name MultiPV value $multiPv';
+    engine.stdin = 'setoption name Threads value 1';
+    engine.stdin = 'setoption name Hash value 32';
+    engine.stdin = 'setoption name MultiPV value $variationCount';
+    await _waitUntilReady(engine);
+    if (_cancelRequested) throw const AnalysisCancelledException();
+  }
+
+  Future<void> _waitUntilReady(Stockfish engine) async {
     final ready = Completer<void>();
     _engineReady = ready;
     engine.stdin = 'isready';
-    await ready.future.timeout(const Duration(seconds: 12));
-    _engineReady = null;
+    try {
+      await ready.future.timeout(const Duration(seconds: 12));
+    } finally {
+      if (identical(_engineReady, ready)) _engineReady = null;
+    }
     if (_cancelRequested) throw const AnalysisCancelledException();
   }
 
@@ -50,9 +61,8 @@ class StockfishService {
     if (message.startsWith('info ')) {
       final depthMatch = RegExp(r'\bdepth\s+(\d+)').firstMatch(message);
       final depth = int.tryParse(depthMatch?.group(1) ?? '0') ?? 0;
-      if (depthMatch != null) {
-        _latestDepth = math.max(_latestDepth, depth);
-      }
+      if (depthMatch == null) return;
+      _latestDepth = math.max(_latestDepth, depth);
 
       final rankMatch = RegExp(r'\bmultipv\s+(\d+)').firstMatch(message);
       final rank = int.tryParse(rankMatch?.group(1) ?? '1') ?? 1;
@@ -60,6 +70,14 @@ class StockfishService {
         rank,
         () => _VariationState(rank: rank),
       );
+      if (depth < variation.depth) return;
+      if (depth > variation.depth) {
+        variation
+          ..score = null
+          ..isMate = false
+          ..moves = const []
+          ..depth = depth;
+      }
       final scoreMatch = RegExp(
         r'\bscore\s+(cp|mate)\s+(-?\d+)',
       ).firstMatch(message);
@@ -76,7 +94,6 @@ class StockfishService {
             .where((move) => move.isNotEmpty)
             .toList(growable: false);
       }
-      variation.depth = math.max(variation.depth, depth);
       return;
     }
 
@@ -103,9 +120,14 @@ class StockfishService {
                 isMate: principalIsMate,
                 sideSign: sideSign,
               );
+      final principalDepth = principal?.depth ?? _latestDepth;
       final alternatives =
           _latestLines.values
-              .where((variation) => variation.score != null)
+              .where(
+                (variation) =>
+                    variation.score != null &&
+                    variation.depth == principalDepth,
+              )
               .map((variation) => _toEngineVariation(variation, sideSign))
               .toList()
             ..sort((first, second) => first.rank.compareTo(second.rank));
@@ -122,7 +144,7 @@ class StockfishService {
               principalLine.isEmpty
                   ? (principal?.moves ?? const [])
                   : principalLine.first.moves,
-          depth: principal?.depth ?? _latestDepth,
+          depth: principalDepth,
           alternativeLines: alternatives,
         ),
       );
@@ -176,16 +198,15 @@ class StockfishService {
     }
   }
 
-  Future<EngineEvaluation> analyseFen(
-    String fen, {
-    required int moveTimeMs,
-  }) async {
+  Future<EngineEvaluation> analyseFen(String fen) async {
     final engine = _engine;
     if (engine == null) throw StateError('Stockfish has not been started.');
     if (_activeSearch != null && !_activeSearch!.isCompleted) {
       throw StateError('A Stockfish search is already running.');
     }
 
+    engine.stdin = 'ucinewgame';
+    await _waitUntilReady(engine);
     _latestLines.clear();
     _latestDepth = 0;
     final fenParts = fen.trim().split(RegExp(r'\s+'));
@@ -194,15 +215,15 @@ class StockfishService {
     _activeSearch = completer;
 
     engine.stdin = 'position fen $fen';
-    engine.stdin = 'go movetime ${math.max(80, moveTimeMs).toInt()}';
+    engine.stdin = 'go depth $analysisDepth';
 
     try {
       return await completer.future.timeout(
-        Duration(milliseconds: math.max(7000, moveTimeMs * 15).toInt()),
+        _searchTimeout,
         onTimeout: () {
           engine.stdin = 'stop';
           throw TimeoutException(
-            'Stockfish did not finish the current position in time.',
+            'Stockfish did not finish depth $analysisDepth in time.',
           );
         },
       );

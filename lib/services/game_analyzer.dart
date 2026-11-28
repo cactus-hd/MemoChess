@@ -11,6 +11,8 @@ import 'stockfish_service.dart';
 class GameAnalyzer {
   static const _standardStartFen =
       'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  static String get analysisProfileDescription =>
+      StockfishService.profileDescription;
 
   StockfishService? _engine;
   bool _cancelled = false;
@@ -22,8 +24,6 @@ class GameAnalyzer {
 
   Future<AnalysisReport> analyze(
     ChessGame game, {
-    required int moveTimeMs,
-    int multiPv = 2,
     void Function(int completed, int total)? onProgress,
   }) async {
     final stopwatch = Stopwatch()..start();
@@ -33,14 +33,16 @@ class GameAnalyzer {
     final evaluations = <EngineEvaluation>[];
 
     try {
-      await engine.start(multiPv: multiPv);
+      await engine.start();
       final total = game.positions.length;
       for (var index = 0; index < total; index++) {
         if (_cancelled) throw const AnalysisCancelledException();
-        final evaluation = await engine.analyseFen(
-          game.positions[index],
-          moveTimeMs: moveTimeMs,
-        );
+        final fen = game.positions[index];
+        final position = Chess.fromSetup(Setup.parseFen(fen));
+        final evaluation =
+            position.isCheckmate
+                ? _checkmateEvaluation(fen)
+                : await engine.analyseFen(fen);
         evaluations.add(evaluation);
         onProgress?.call(index + 1, total);
       }
@@ -54,8 +56,8 @@ class GameAnalyzer {
         final after = evaluations[index + 1];
         final rawLoss =
             move.isWhite
-                ? before.whiteCentipawns - after.whiteCentipawns
-                : after.whiteCentipawns - before.whiteCentipawns;
+                ? before.normalizedCentipawns - after.normalizedCentipawns
+                : after.normalizedCentipawns - before.normalizedCentipawns;
         final loss = math.max(0, rawLoss).toInt();
         final bestMove = before.bestMove;
         final isBest =
@@ -134,6 +136,20 @@ class GameAnalyzer {
       await engine.dispose();
       if (identical(_engine, engine)) _engine = null;
     }
+  }
+
+  EngineEvaluation _checkmateEvaluation(String fen) {
+    final fenParts = fen.trim().split(RegExp(r'\s+'));
+    final rawScore = fenParts.length > 1 && fenParts[1] == 'b' ? 1 : -1;
+    return EngineEvaluation(
+      whiteCentipawns: rawScore * 100000,
+      rawScore: rawScore,
+      isMate: true,
+      bestMove: null,
+      variation: const [],
+      depth: StockfishService.analysisDepth,
+      isTerminalMate: true,
+    );
   }
 
   bool _isGreatMove(EngineEvaluation before, bool isWhite) {

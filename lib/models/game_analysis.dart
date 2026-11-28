@@ -35,25 +35,20 @@ enum MoveQuality {
     if (!shift.isFinite) return MoveQuality.good;
     final loss = math.max(0, shift);
 
+    if (!hasBetterMove) return MoveQuality.good;
     if (isBookMove && loss < 0.02) return MoveQuality.book;
     if (isBrilliantMove && isBestMove && loss < 0.02) {
       return MoveQuality.brilliant;
     }
     if (isGreatMove && isBestMove && loss < 0.02) return MoveQuality.great;
-    if (!hasBetterMove) return MoveQuality.good;
-    if (isMiss &&
-        hasBetterMove &&
-        !isBestMove &&
-        before >= 0.85 &&
-        after < 0.5) {
+    if (isMiss && !isBestMove && before >= 0.85 && after < 0.5) {
       return MoveQuality.miss;
     }
 
-    // Lichess classifies expected-score losses at 10, 20, and 30 points.
     if (loss >= 0.3) return MoveQuality.blunder;
     if (loss >= 0.2) return MoveQuality.mistake;
     if (loss >= 0.1) return MoveQuality.inaccuracy;
-    if (isBestMove && loss < 0.02) return MoveQuality.best;
+    if (isBestMove && loss < 0.1) return MoveQuality.best;
     if (loss < 0.02) return MoveQuality.excellent;
     return MoveQuality.good;
   }
@@ -81,6 +76,11 @@ class EngineEvaluation {
   final int depth;
   final List<EngineVariation> alternativeLines;
   final bool isTerminalMate;
+
+  int get normalizedCentipawns {
+    if (isMate) return rawScore.sign.toInt() * 1000;
+    return whiteCentipawns.clamp(-1000, 1000).toInt();
+  }
 
   String get display {
     if (isTerminalMate) {

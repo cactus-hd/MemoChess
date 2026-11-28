@@ -310,6 +310,8 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
 
   Widget _playersCard() {
     final game = widget.report.game;
+    const white = Color(0xFFE4E8DE);
+    const black = Color(0xFF84918D);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -333,21 +335,35 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
           Row(
             children: [
               Expanded(
-                child: _playerPerformance(
-                  name: game.white,
-                  isWhite: true,
-                  accuracy: widget.report.whiteAccuracy,
-                ),
+                child: _playerIdentity(game.white, isWhite: true, color: white),
               ),
               Container(
                 width: 1,
-                height: 64,
+                height: 34,
                 color: AppColors.border,
                 margin: const EdgeInsets.symmetric(horizontal: 12),
               ),
               Expanded(
-                child: _playerPerformance(
-                  name: game.black,
+                child: _playerIdentity(
+                  game.black,
+                  isWhite: false,
+                  color: black,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _accuracyTile(
+                  isWhite: true,
+                  accuracy: widget.report.whiteAccuracy,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _accuracyTile(
                   isWhite: false,
                   accuracy: widget.report.blackAccuracy,
                 ),
@@ -359,64 +375,75 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
     );
   }
 
-  Widget _playerPerformance({
-    required String name,
+  Widget _playerIdentity(
+    String name, {
     required bool isWhite,
-    required int accuracy,
+    required Color color,
   }) {
-    final color = isWhite ? const Color(0xFFE4E8DE) : const Color(0xFF84918D);
-    return Column(
-      crossAxisAlignment:
-          isWhite ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+    return Row(
       children: [
-        Row(
-          mainAxisAlignment:
-              isWhite ? MainAxisAlignment.start : MainAxisAlignment.end,
-          children: [
-            if (isWhite) ...[
-              _playerAvatar(name, color),
-              const SizedBox(width: 8),
-            ],
-            Flexible(
-              child: Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textDirection: TextDirection.ltr,
-                style: const TextStyle(
-                  color: AppColors.text,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
+        if (isWhite) ...[_playerAvatar(name, color), const SizedBox(width: 8)],
+        Expanded(
+          child: Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textDirection: TextDirection.ltr,
+            textAlign: isWhite ? TextAlign.left : TextAlign.right,
+            style: const TextStyle(
+              color: AppColors.text,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
             ),
-            if (!isWhite) ...[
-              const SizedBox(width: 8),
-              _playerAvatar(name, color),
-            ],
-          ],
-        ),
-        const SizedBox(height: 7),
-        Text(
-          '$accuracy%',
-          style: TextStyle(
-            color: isWhite ? AppColors.accent : const Color(0xFFB7C0BD),
-            fontSize: 24,
-            height: 1,
-            fontWeight: FontWeight.w900,
           ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          isWhite ? 'WHITE ACCURACY' : 'BLACK ACCURACY',
-          style: const TextStyle(
-            color: AppColors.muted,
-            fontSize: 8,
-            letterSpacing: 0.6,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
+        if (!isWhite) ...[const SizedBox(width: 8), _playerAvatar(name, color)],
       ],
+    );
+  }
+
+  Widget _accuracyTile({required bool isWhite, required int accuracy}) {
+    final color = isWhite ? AppColors.accent : const Color(0xFFB7C0BD);
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceSoft,
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            isWhite ? 'WHITE ACCURACY' : 'BLACK ACCURACY',
+            style: const TextStyle(
+              color: AppColors.muted,
+              fontSize: 8,
+              letterSpacing: 0.6,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            '$accuracy%',
+            style: TextStyle(
+              color: color,
+              fontSize: 22,
+              height: 1,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: LinearProgressIndicator(
+              value: accuracy / 100,
+              minHeight: 4,
+              backgroundColor: AppColors.border,
+              color: color,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -507,7 +534,9 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
                   ],
                 ),
               ),
-              for (final quality in _ratingOrder) _ratingRow(quality),
+              for (final quality in _ratingOrder)
+                if (_countFor(true, quality) + _countFor(false, quality) > 0)
+                  _ratingRow(quality),
             ],
           ),
         ),

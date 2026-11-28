@@ -18,18 +18,10 @@ import '../widgets/game_mode_badge.dart';
 import '../widgets/review_move_timeline.dart';
 
 class ReviewScreen extends StatefulWidget {
-  const ReviewScreen({
-    super.key,
-    required this.game,
-    required this.coach,
-    required this.moveTimeMs,
-    this.multiPv = 2,
-  });
+  const ReviewScreen({super.key, required this.game, required this.coach});
 
   final ChessGame game;
   final Coach coach;
-  final int moveTimeMs;
-  final int multiPv;
 
   @override
   State<ReviewScreen> createState() => _ReviewScreenState();
@@ -44,7 +36,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
   int _selectedTab = 0;
   int _selectedLineRank = 1;
   final ValueNotifier<int> _selectedPlyListenable = ValueNotifier(0);
-  late int _multiPv = widget.multiPv;
   String _boardAsset = 'assets/boards/green.png';
   String _pieceSet = 'main';
   bool _flipped = false;
@@ -75,10 +66,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
     super.dispose();
   }
 
-  Future<void> _runAnalysis({int? multiPv}) async {
+  Future<void> _runAnalysis() async {
     if (!mounted) return;
     setState(() {
-      if (multiPv != null) _multiPv = multiPv;
       _loading = true;
       _error = null;
       _report = null;
@@ -98,8 +88,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
     try {
       final report = await analyzer.analyze(
         widget.game,
-        moveTimeMs: widget.moveTimeMs,
-        multiPv: _multiPv,
         onProgress: (completed, total) {
           if (!mounted) return;
           setState(() => _completed = completed);
@@ -269,13 +257,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 setState(() => _soundEnabled = !_soundEnabled);
                 return;
               }
-              if (value.startsWith('lines:')) {
-                final lines = int.tryParse(value.substring(6));
-                if (lines != null && lines != _multiPv) {
-                  _runAnalysis(multiPv: lines);
-                }
-                return;
-              }
               setState(() {
                 if (value == 'walnut' || value == 'green' || value == 'blue') {
                   _boardAsset = 'assets/boards/$value.png';
@@ -315,15 +296,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
                     checked: _soundEnabled,
                     child: const Text('Move sounds'),
                   ),
-                  const PopupMenuDivider(),
-                  for (var lines = 1; lines <= 3; lines++)
-                    CheckedPopupMenuItem(
-                      value: 'lines:$lines',
-                      checked: _multiPv == lines,
-                      child: Text(
-                        'Analyze $lines ${lines == 1 ? 'line' : 'lines'}',
-                      ),
-                    ),
                 ],
           ),
           const SizedBox(width: 4),
@@ -438,8 +410,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              const Text(
-                'Evaluations and best lines are calculated on your device.',
+              Text(
+                GameAnalyzer.analysisProfileDescription,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: AppColors.muted,
@@ -654,7 +626,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                       ],
                       Expanded(
                         child: Text(
-                          headline,
+                          '${widget.coach.name} · $headline',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(

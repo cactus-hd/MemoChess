@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../core/app_theme.dart';
 import '../models/coach.dart';
 import '../models/chess_game.dart';
+import '../services/game_analyzer.dart';
 import '../services/pgn_parser.dart';
 import '../widgets/chess_board.dart';
 import 'coach_selection_screen.dart';
@@ -42,8 +43,6 @@ class _HomeScreenState extends State<HomeScreen>
   bool _animationsDisabled = false;
   int _previewPly = 0;
   Timer? _previewTimer;
-  int _moveTimeMs = 300;
-  int _multiPv = 2;
 
   static const _samplePgn = '''[Event "ChessMemo Demo"]
 [Site "Local"]
@@ -135,13 +134,7 @@ class _HomeScreenState extends State<HomeScreen>
       if (!mounted) return;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder:
-              (_) => ReviewScreen(
-                game: game,
-                coach: _coach,
-                moveTimeMs: _moveTimeMs,
-                multiPv: _multiPv,
-              ),
+          builder: (_) => ReviewScreen(game: game, coach: _coach),
         ),
       );
     } on FormatException catch (error) {
@@ -178,8 +171,6 @@ class _HomeScreenState extends State<HomeScreen>
 
   Future<void> _openImport() async {
     _pausePreview();
-    var selectedMoveTime = _moveTimeMs;
-    var selectedLines = _multiPv;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -258,105 +249,46 @@ class _HomeScreenState extends State<HomeScreen>
                       ),
                     ],
                   ),
-                  const SizedBox(height: 18),
-                  const Text(
-                    'ANALYSIS DEPTH',
-                    style: TextStyle(
-                      color: AppColors.muted,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1.2,
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.background,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.border),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  StatefulBuilder(
-                    builder:
-                        (context, setSheetState) => Row(
-                          children: [
-                            _analysisPreset(
-                              'Quick',
-                              '120 ms',
-                              selected: selectedMoveTime == 120,
-                              onTap:
-                                  () => setSheetState(() {
-                                    selectedMoveTime = 120;
-                                    _moveTimeMs = 120;
-                                  }),
-                            ),
-                            const SizedBox(width: 8),
-                            _analysisPreset(
-                              'Balanced',
-                              '300 ms',
-                              selected: selectedMoveTime == 300,
-                              onTap:
-                                  () => setSheetState(() {
-                                    selectedMoveTime = 300;
-                                    _moveTimeMs = 300;
-                                  }),
-                            ),
-                            const SizedBox(width: 8),
-                            _analysisPreset(
-                              'Deep',
-                              '700 ms',
-                              selected: selectedMoveTime == 700,
-                              onTap:
-                                  () => setSheetState(() {
-                                    selectedMoveTime = 700;
-                                    _moveTimeMs = 700;
-                                  }),
-                            ),
-                          ],
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.verified_outlined,
+                          color: AppColors.accent,
+                          size: 20,
                         ),
-                  ),
-                  const SizedBox(height: 15),
-                  const Text(
-                    'ENGINE LINES',
-                    style: TextStyle(
-                      color: AppColors.muted,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1.2,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Consistent on-device analysis',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                GameAnalyzer.analysisProfileDescription,
+                                style: const TextStyle(
+                                  color: AppColors.muted,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  StatefulBuilder(
-                    builder:
-                        (context, setSheetState) => Row(
-                          children: [
-                            _linePreset(
-                              1,
-                              '1 line',
-                              selected: selectedLines == 1,
-                              onTap:
-                                  () => setSheetState(() {
-                                    selectedLines = 1;
-                                    _multiPv = 1;
-                                  }),
-                            ),
-                            const SizedBox(width: 8),
-                            _linePreset(
-                              2,
-                              '2 lines',
-                              selected: selectedLines == 2,
-                              onTap:
-                                  () => setSheetState(() {
-                                    selectedLines = 2;
-                                    _multiPv = 2;
-                                  }),
-                            ),
-                            const SizedBox(width: 8),
-                            _linePreset(
-                              3,
-                              '3 lines',
-                              selected: selectedLines == 3,
-                              onTap:
-                                  () => setSheetState(() {
-                                    selectedLines = 3;
-                                    _multiPv = 3;
-                                  }),
-                            ),
-                          ],
-                        ),
                   ),
                   const SizedBox(height: 17),
                   SizedBox(
@@ -387,7 +319,7 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Analysis runs on your device. Longer games and deeper searches take more time.',
+                    'Every game uses the same fixed search profile. Longer games take more time.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: AppColors.muted,
@@ -400,100 +332,6 @@ class _HomeScreenState extends State<HomeScreen>
             ),
           ),
     ).whenComplete(_startPreview);
-  }
-
-  Widget _analysisPreset(
-    String title,
-    String subtitle, {
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return Expanded(
-      child: Semantics(
-        button: true,
-        selected: selected,
-        label: '$title analysis',
-        child: InkWell(
-          borderRadius: BorderRadius.circular(13),
-          onTap: onTap,
-          child: AnimatedContainer(
-            key: ValueKey('analysis-depth-$title'),
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 5),
-            decoration: BoxDecoration(
-              color:
-                  selected
-                      ? AppColors.accent.withValues(alpha: 0.13)
-                      : AppColors.background,
-              borderRadius: BorderRadius.circular(13),
-              border: Border.all(
-                color: selected ? AppColors.accent : AppColors.border,
-              ),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w900,
-                    color: selected ? AppColors.accent : AppColors.text,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: const TextStyle(fontSize: 9, color: AppColors.muted),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _linePreset(
-    int value,
-    String label, {
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return Expanded(
-      child: Semantics(
-        button: true,
-        selected: selected,
-        label: '$value engine ${value == 1 ? 'line' : 'lines'}',
-        child: InkWell(
-          borderRadius: BorderRadius.circular(13),
-          onTap: onTap,
-          child: AnimatedContainer(
-            key: ValueKey('engine-lines-$value'),
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 5),
-            decoration: BoxDecoration(
-              color:
-                  selected
-                      ? AppColors.accent.withValues(alpha: 0.13)
-                      : AppColors.background,
-              borderRadius: BorderRadius.circular(13),
-              border: Border.all(
-                color: selected ? AppColors.accent : AppColors.border,
-              ),
-            ),
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: selected ? AppColors.accent : AppColors.text,
-                fontSize: 10,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   @override

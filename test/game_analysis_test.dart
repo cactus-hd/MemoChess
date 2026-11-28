@@ -135,6 +135,59 @@ void main() {
         MoveQuality.blunder,
       );
     });
+
+    test('does not call a played engine-best move a missed win', () {
+      expect(
+        MoveQuality.fromWinChanceShift(
+          hasBetterMove: true,
+          isBestMove: true,
+          isMiss: true,
+          before: 0.9,
+          after: 0.4,
+        ),
+        MoveQuality.blunder,
+      );
+    });
+
+    test(
+      'does not assign special ratings when no engine move is available',
+      () {
+        expect(
+          MoveQuality.fromWinChanceShift(
+            hasBetterMove: false,
+            isBestMove: true,
+            isBookMove: true,
+            isBrilliantMove: true,
+            isGreatMove: true,
+            before: 0.9,
+            after: -0.9,
+          ),
+          MoveQuality.good,
+        );
+      },
+    );
+  });
+
+  test('normalizes mate scores and bounds centipawn loss calculations', () {
+    const mate = EngineEvaluation(
+      whiteCentipawns: 99900,
+      rawScore: 4,
+      isMate: true,
+      bestMove: 'a1a8',
+      variation: ['a1a8'],
+      depth: 18,
+    );
+    const largeAdvantage = EngineEvaluation(
+      whiteCentipawns: 2400,
+      rawScore: 2400,
+      isMate: false,
+      bestMove: 'a1a8',
+      variation: ['a1a8'],
+      depth: 18,
+    );
+
+    expect(mate.normalizedCentipawns, 1000);
+    expect(largeAdvantage.normalizedCentipawns, 1000);
   });
 
   test('accuracy estimate falls smoothly with expected-score loss', () {
