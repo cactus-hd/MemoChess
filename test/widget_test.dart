@@ -47,7 +47,11 @@ void main() {
     expect(find.text('Consistent on-device analysis'), findsOneWidget);
     expect(
       find.text(
+<<<<<<< HEAD
         'Stockfish 19 · up to depth 18 · 600 ms/position · 3 lines · on device',
+=======
+        'Stockfish 19 · 8k quick / 20k targeted nodes · 1 line · on device',
+>>>>>>> 461ef3975dea6801165e4d99c289b0d5edf83092
       ),
       findsOneWidget,
     );

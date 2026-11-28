@@ -13,6 +13,7 @@ import '../models/game_analysis.dart';
 /// starting the native engine (or resetting it before every ply) is slow and
 /// makes lifecycle races much more likely on mobile devices.
 class StockfishService {
+<<<<<<< HEAD
   static const analysisDepth = 18;
   static const variationCount = 3;
   static const moveTimeMilliseconds = 600;
@@ -28,15 +29,30 @@ class StockfishService {
   // leases across analyzer instances so a fast back/reopen cannot race the
   // previous screen's asynchronous dispose().
   static Future<void> _engineLeaseTail = Future<void>.value();
+=======
+  static const analysisNodeBudget = 8000;
+  static const deepAnalysisNodeBudget = 20000;
+  static const variationCount = 1;
+  static const profileDescription =
+      'Stockfish 19 · 8k quick / 20k targeted nodes · 1 line · on device';
+  static const _searchTimeout = Duration(seconds: 30);
+>>>>>>> 461ef3975dea6801165e4d99c289b0d5edf83092
 
   Stockfish? _engine;
   Completer<void>? _engineLeaseRelease;
   Completer<void>? _engineReady;
   Completer<EngineEvaluation>? _activeSearch;
+<<<<<<< HEAD
   Completer<void>? _stopDrain;
+=======
+  void Function(int depth, int nodes)? _searchProgress;
+>>>>>>> 461ef3975dea6801165e4d99c289b0d5edf83092
   final Map<int, _VariationState> _latestLines = {};
 
   int _latestDepth = 0;
+  int _lastProgressNodes = 0;
+  int _currentVariationCount = variationCount;
+  int _currentNodeBudget = analysisNodeBudget;
   String _currentFenTurn = 'w';
   bool _cancelRequested = false;
   bool _disposing = false;
@@ -201,9 +217,63 @@ class StockfishService {
       final drain = _stopDrain;
       if (drain != null && !drain.isCompleted) drain.complete();
 
+<<<<<<< HEAD
       final pending = _activeSearch;
       if (pending == null || pending.isCompleted) return;
 
+=======
+    if (message.startsWith('info ')) {
+      final depthMatch = RegExp(r'\bdepth\s+(\d+)').firstMatch(message);
+      final depth = int.tryParse(depthMatch?.group(1) ?? '0') ?? 0;
+      if (depthMatch == null) return;
+      _latestDepth = math.max(_latestDepth, depth);
+      final nodesMatch = RegExp(r'\bnodes\s+(\d+)').firstMatch(message);
+      final nodes = int.tryParse(nodesMatch?.group(1) ?? '') ?? 0;
+      if (nodes > _lastProgressNodes) {
+        _lastProgressNodes = nodes;
+        _searchProgress?.call(depth, nodes);
+      }
+
+      final rankMatch = RegExp(r'\bmultipv\s+(\d+)').firstMatch(message);
+      final rank = int.tryParse(rankMatch?.group(1) ?? '1') ?? 1;
+      final variation = _latestLines.putIfAbsent(
+        rank,
+        () => _VariationState(rank: rank),
+      );
+      if (depth < variation.depth) return;
+      if (depth > variation.depth) {
+        variation
+          ..score = null
+          ..isMate = false
+          ..moves = const []
+          ..depth = depth;
+      }
+      final variationNodesMatch = RegExp(
+        r'\bnodes\s+(\d+)',
+      ).firstMatch(message);
+      variation.nodes =
+          int.tryParse(variationNodesMatch?.group(1) ?? '') ?? variation.nodes;
+      final scoreMatch = RegExp(
+        r'\bscore\s+(cp|mate)\s+(-?\d+)',
+      ).firstMatch(message);
+      if (scoreMatch != null) {
+        variation.isMate = scoreMatch.group(1) == 'mate';
+        variation.score = int.tryParse(scoreMatch.group(2)!);
+      }
+      final pvMatch = RegExp(r'\bpv\s+(.+)$').firstMatch(message);
+      if (pvMatch != null) {
+        variation.moves = pvMatch
+            .group(1)!
+            .trim()
+            .split(RegExp(r'\s+'))
+            .where((move) => move.isNotEmpty)
+            .toList(growable: false);
+      }
+      return;
+    }
+
+    if (message.startsWith('bestmove ')) {
+>>>>>>> 461ef3975dea6801165e4d99c289b0d5edf83092
       final bestMatch = RegExp(r'^bestmove\s+(\S+)').firstMatch(message);
       final token = bestMatch?.group(1);
       final bestMove =
@@ -214,6 +284,15 @@ class StockfishService {
       final principalIsMate = principal?.isMate ?? false;
       final terminalMate =
           bestMove == null && principalIsMate && principalScore == 0;
+      if (bestMove != null && principal?.score == null) {
+        pending.completeError(
+          StateError('Stockfish returned a best move without an evaluation.'),
+        );
+        _activeSearch = null;
+        return;
+      }
+      final terminalDraw =
+          bestMove == null && !terminalMate && principal?.score == null;
       final rawScore =
           terminalMate
               ? (_currentFenTurn == 'w' ? -1 : 1)
@@ -245,6 +324,7 @@ class StockfishService {
           rawScore: rawScore,
           isMate: principalIsMate,
           isTerminalMate: terminalMate,
+          isTerminalDraw: terminalDraw,
           bestMove: bestMove,
           variation:
               principalLine.isEmpty
@@ -252,6 +332,9 @@ class StockfishService {
                   : principalLine.first.moves,
           depth: principalDepth,
           alternativeLines: alternatives,
+          nodes: principal?.nodes ?? _lastProgressNodes,
+          profileId:
+              'stockfish-mobile-nodes-$_currentNodeBudget-multipv-$_currentVariationCount',
         ),
       );
       _activeSearch = null;
@@ -323,6 +406,7 @@ class StockfishService {
       bestMove: variation.moves.isEmpty ? null : variation.moves.first,
       moves: variation.moves,
       depth: variation.depth,
+      nodes: variation.nodes,
     );
   }
 
@@ -415,6 +499,7 @@ class StockfishService {
       _activeSearch = null;
       _onDepth = null;
       active.completeError(const AnalysisCancelledException());
+<<<<<<< HEAD
       try {
         _engine?.stdin = 'stop';
       } catch (error, stackTrace) {
@@ -424,7 +509,82 @@ class StockfishService {
           stackTrace: stackTrace,
         );
       }
+=======
+      _engine?.stdin = 'stop';
     }
+  }
+
+  Future<EngineEvaluation> analyseFen(
+    String fen, {
+    void Function(int depth, int nodes)? onProgress,
+    String? initialFen,
+    List<String> historyMoves = const [],
+    int nodeBudget = analysisNodeBudget,
+    int variationCount = StockfishService.variationCount,
+  }) async {
+    final engine = _engine;
+    if (engine == null) throw StateError('Stockfish has not been started.');
+    if (_activeSearch != null && !_activeSearch!.isCompleted) {
+      throw StateError('A Stockfish search is already running.');
+    }
+
+    if (variationCount < 1) {
+      throw ArgumentError.value(
+        variationCount,
+        'variationCount',
+        'Must be at least one.',
+      );
+    }
+    if (nodeBudget < 1) {
+      throw ArgumentError.value(nodeBudget, 'nodeBudget', 'Must be positive.');
+    }
+    _currentNodeBudget = nodeBudget;
+    if (_currentVariationCount != variationCount) {
+      engine.stdin = 'setoption name MultiPV value $variationCount';
+      await _waitUntilReady(engine);
+      _currentVariationCount = variationCount;
+    }
+    _latestLines.clear();
+    _latestDepth = 0;
+    _lastProgressNodes = 0;
+    final fenParts = fen.trim().split(RegExp(r'\s+'));
+    _currentFenTurn = fenParts.length > 1 ? fenParts[1] : 'w';
+    _searchProgress = onProgress;
+    final completer = Completer<EngineEvaluation>();
+    _activeSearch = completer;
+
+    engine.stdin = positionCommand(
+      fen: fen,
+      initialFen: initialFen,
+      historyMoves: historyMoves,
+    );
+    engine.stdin = 'go nodes $nodeBudget';
+
+    try {
+      return await completer.future.timeout(
+        _searchTimeout,
+        onTimeout: () {
+          engine.stdin = 'stop';
+          throw TimeoutException(
+            'Stockfish did not finish its $nodeBudget-node search in time.',
+          );
+        },
+      );
+    } finally {
+      if (identical(_activeSearch, completer)) _activeSearch = null;
+      _searchProgress = null;
+>>>>>>> 461ef3975dea6801165e4d99c289b0d5edf83092
+    }
+  }
+
+  static String positionCommand({
+    required String fen,
+    String? initialFen,
+    List<String> historyMoves = const [],
+  }) {
+    final start = (initialFen ?? fen).trim();
+    if (historyMoves.isEmpty) return 'position fen $start';
+    return 'position fen $start moves ${historyMoves.join(' ')}';
   }
 
   Future<void> dispose() async {
@@ -471,6 +631,7 @@ class _VariationState {
   int? score;
   bool isMate = false;
   int depth = 0;
+  int nodes = 0;
   List<String> moves = const [];
 }
 

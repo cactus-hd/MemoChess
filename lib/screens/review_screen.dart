@@ -32,9 +32,14 @@ class _ReviewScreenState extends State<ReviewScreen> {
   Object? _error;
   bool _loading = true;
   int _completed = 0;
+<<<<<<< HEAD
   int _currentPosition = 0;
   int _currentDepth = 0;
   String _analysisStage = 'Preparing Stockfish';
+=======
+  int _currentNodes = 0;
+  int _currentDepth = 0;
+>>>>>>> 461ef3975dea6801165e4d99c289b0d5edf83092
   int _selectedPly = 0;
   int _selectedTab = 0;
   int _selectedLineRank = 1;
@@ -76,9 +81,14 @@ class _ReviewScreenState extends State<ReviewScreen> {
       _error = null;
       _report = null;
       _completed = 0;
+<<<<<<< HEAD
       _currentPosition = 0;
       _currentDepth = 0;
       _analysisStage = 'Preparing Stockfish';
+=======
+      _currentNodes = 0;
+      _currentDepth = 0;
+>>>>>>> 461ef3975dea6801165e4d99c289b0d5edf83092
       _selectedPly = 0;
       _showBestMove = false;
       _isPlaying = false;
@@ -94,10 +104,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
     try {
       final report = await analyzer.analyze(
         widget.game,
-        onProgress: (completed, total) {
+        onProgress: (completed, total, nodes, depth) {
           if (!mounted) return;
           setState(() {
             _completed = completed;
+<<<<<<< HEAD
             if (_currentPosition < completed) _currentPosition = completed;
             _currentDepth = 0;
           });
@@ -113,6 +124,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
         onStageChanged: (stage) {
           if (!mounted || _analysisStage == stage) return;
           setState(() => _analysisStage = stage);
+=======
+            _currentNodes = nodes;
+            _currentDepth = depth;
+          });
+>>>>>>> 461ef3975dea6801165e4d99c289b0d5edf83092
         },
       );
       if (!mounted) return;
@@ -369,6 +385,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   Widget _loadingView() {
     final total = widget.game.positions.length;
+<<<<<<< HEAD
     var progress = total == 0 ? 0.0 : _completed / total;
     if (_currentDepth > 0 && _currentPosition > _completed && total > 0) {
       final withinPosition =
@@ -376,6 +393,19 @@ class _ReviewScreenState extends State<ReviewScreen> {
       progress = ((_currentPosition - 1 + withinPosition) / total)
           .clamp(0.0, 1.0);
     }
+=======
+    final positionProgress =
+        (_currentNodes / GameAnalyzer.analysisNodeBudget)
+            .clamp(0.0, 1.0)
+            .toDouble();
+    final progress =
+        total == 0
+            ? 0.0
+            : ((_completed + positionProgress) / total)
+                .clamp(0.0, 1.0)
+                .toDouble();
+    final currentPosition = math.min(_completed + 1, total);
+>>>>>>> 461ef3975dea6801165e4d99c289b0d5edf83092
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
@@ -430,7 +460,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
               ),
               const SizedBox(height: 10),
               Text(
+<<<<<<< HEAD
                 _analysisStage,
+=======
+                _currentDepth == 0 && _currentNodes == 0
+                    ? '$_completed of $total positions · preparing $currentPosition'
+                    : 'Position $currentPosition of $total · depth $_currentDepth · $_currentNodes / ${GameAnalyzer.analysisNodeBudget} nodes',
+>>>>>>> 461ef3975dea6801165e4d99c289b0d5edf83092
                 style: const TextStyle(
                   color: AppColors.accent,
                   fontSize: 12,
