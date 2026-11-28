@@ -43,7 +43,7 @@ class _HomeScreenState extends State<HomeScreen>
   int _previewPly = 0;
   Timer? _previewTimer;
   int _moveTimeMs = 300;
-  int _multiPv = 1;
+  int _multiPv = 2;
 
   static const _samplePgn = '''[Event "ChessMemo Demo"]
 [Site "Local"]

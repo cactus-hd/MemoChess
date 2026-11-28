@@ -22,7 +22,7 @@ class ReviewScreen extends StatefulWidget {
     required this.game,
     required this.coach,
     required this.moveTimeMs,
-    this.multiPv = 1,
+    this.multiPv = 2,
   });
 
   final ChessGame game;

@@ -73,7 +73,7 @@ void main() {
                 )
                 .decoration
             as BoxDecoration;
-    await tester.tap(find.text('2 lines'));
+    await tester.tap(find.text('1 line'));
     await tester.pumpAndSettle();
     expect(
       (tester

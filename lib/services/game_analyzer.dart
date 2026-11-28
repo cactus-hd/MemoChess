@@ -23,7 +23,7 @@ class GameAnalyzer {
   Future<AnalysisReport> analyze(
     ChessGame game, {
     required int moveTimeMs,
-    int multiPv = 1,
+    int multiPv = 2,
     void Function(int completed, int total)? onProgress,
   }) async {
     final stopwatch = Stopwatch()..start();
