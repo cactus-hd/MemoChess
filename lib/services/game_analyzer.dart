@@ -11,11 +11,14 @@ import 'stockfish_service.dart';
 class GameAnalyzer {
   static const _standardStartFen =
       'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
   static String get analysisProfileDescription =>
       StockfishService.profileDescription;
+  static int get analysisDepth => StockfishService.analysisDepth;
 
   StockfishService? _engine;
   bool _cancelled = false;
+  bool _running = false;
 
   void cancel() {
     _cancelled = true;
@@ -25,32 +28,63 @@ class GameAnalyzer {
   Future<AnalysisReport> analyze(
     ChessGame game, {
     void Function(int completed, int total)? onProgress,
+    void Function(int position, int total, int depth)? onThinking,
+    void Function(String stage)? onStageChanged,
   }) async {
-    final stopwatch = Stopwatch()..start();
+    if (_running) throw StateError('This game analysis is already running.');
+    if (game.moves.isEmpty) {
+      throw const FormatException('This PGN does not contain any moves.');
+    }
+    if (game.positions.length != game.moves.length + 1) {
+      throw StateError(
+        'Invalid game data: expected one more FEN position than moves.',
+      );
+    }
+
+    _running = true;
     _cancelled = false;
+    final stopwatch = Stopwatch()..start();
     final engine = StockfishService();
     _engine = engine;
     final evaluations = <EngineEvaluation>[];
 
     try {
+      onStageChanged?.call('Starting Stockfish');
       await engine.start();
+      _throwIfCancelled();
+
       final total = game.positions.length;
+      onStageChanged?.call('Analysing positions');
+
       for (var index = 0; index < total; index++) {
-        if (_cancelled) throw const AnalysisCancelledException();
+        _throwIfCancelled();
+
         final fen = game.positions[index];
         final position = Chess.fromSetup(Setup.parseFen(fen));
-        final evaluation =
-            position.isCheckmate
-                ? _checkmateEvaluation(fen)
-                : await engine.analyseFen(fen);
+        final EngineEvaluation evaluation;
+        if (position.isCheckmate) {
+          evaluation = _checkmateEvaluation(fen);
+        } else {
+          evaluation = await engine.analyseFen(
+            fen,
+            onDepth: (depth) => onThinking?.call(index + 1, total, depth),
+          );
+        }
+
         evaluations.add(evaluation);
         onProgress?.call(index + 1, total);
       }
 
+      _throwIfCancelled();
+      onStageChanged?.call('Classifying moves');
+
       final moveAnalyses = <MoveAnalysis>[];
       final sans = game.moves.map((move) => move.san).toList(growable: false);
       const openingBook = OpeningBook();
+
       for (var index = 0; index < game.moves.length; index++) {
+        _throwIfCancelled();
+
         final move = game.moves[index];
         final before = evaluations[index];
         final after = evaluations[index + 1];
@@ -82,6 +116,7 @@ class GameAnalyzer {
             _isGreatMove(before, move.isWhite);
         final isMiss =
             winningChancesBefore >= 0.85 && winningChancesAfter < 0.5;
+
         final quality = MoveQuality.fromWinChanceShift(
           hasBetterMove: bestMove != null,
           isBestMove: isBest,
@@ -97,16 +132,19 @@ class GameAnalyzer {
         );
         final bestMoveLine = _toSanLine(
           game.positions[index],
-          before.bestMove == null ? const [] : [before.bestMove!],
+          bestMove == null ? const [] : [bestMove],
         );
-        final bestLine = _toSanLine(game.positions[index], before.variation);
+        final bestLine = _toSanLine(
+          game.positions[index],
+          before.variation,
+        );
 
         moveAnalyses.add(
           MoveAnalysis(
             move: move,
             quality: quality,
             centipawnLoss: loss,
-            bestMove: before.bestMove,
+            bestMove: bestMove,
             bestMoveSan: bestMoveLine.isEmpty ? null : bestMoveLine.first,
             bestLineSan: bestLine,
             before: before,
@@ -117,6 +155,7 @@ class GameAnalyzer {
       }
 
       stopwatch.stop();
+      onStageChanged?.call('Complete');
       return AnalysisReport(
         game: game,
         evaluations: evaluations,
@@ -135,7 +174,12 @@ class GameAnalyzer {
     } finally {
       await engine.dispose();
       if (identical(_engine, engine)) _engine = null;
+      _running = false;
     }
+  }
+
+  void _throwIfCancelled() {
+    if (_cancelled) throw const AnalysisCancelledException();
   }
 
   EngineEvaluation _checkmateEvaluation(String fen) {

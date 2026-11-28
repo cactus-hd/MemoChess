@@ -87,4 +87,37 @@ void main() {
     expect(find.byType(Opacity), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('interactive board maps taps to the correct square when flipped', (
+    tester,
+  ) async {
+    String? tappedSquare;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 360,
+              child: ChessBoard(
+                fen: '8/8/8/8/8/8/8/4k2K b - - 0 1',
+                boardAsset: 'assets/boards/green.png',
+                pieceSet: 'main',
+                flipped: true,
+                selectedSquare: 'e8',
+                legalTargets: const ['e7'],
+                onSquareTap: (square) => tappedSquare = square,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final boardRect = tester.getRect(find.byType(ChessBoard));
+    final cell = boardRect.width / 8;
+    await tester.tapAt(boardRect.topLeft + Offset(cell / 2, cell / 2));
+    expect(tappedSquare, 'h1');
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -11,7 +11,7 @@ dependencies:
   flutter:
     sdk: flutter
   dartchess: ^0.15.0
-  multistockfish: ^0.7.0
+  multistockfish: ^0.7.1
   shared_preferences: ^2.5.3
   audioplayers: ^6.8.1
 
@@ -37,3 +37,4 @@ flutter:
     - assets/pieces/main/
     - assets/move_ratings/
     - assets/game_modes/
+    - assets/puzzles/

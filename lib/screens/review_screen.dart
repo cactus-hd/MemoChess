@@ -32,6 +32,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
   Object? _error;
   bool _loading = true;
   int _completed = 0;
+  int _currentPosition = 0;
+  int _currentDepth = 0;
+  String _analysisStage = 'Preparing Stockfish';
   int _selectedPly = 0;
   int _selectedTab = 0;
   int _selectedLineRank = 1;
@@ -73,6 +76,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
       _error = null;
       _report = null;
       _completed = 0;
+      _currentPosition = 0;
+      _currentDepth = 0;
+      _analysisStage = 'Preparing Stockfish';
       _selectedPly = 0;
       _showBestMove = false;
       _isPlaying = false;
@@ -90,7 +96,23 @@ class _ReviewScreenState extends State<ReviewScreen> {
         widget.game,
         onProgress: (completed, total) {
           if (!mounted) return;
-          setState(() => _completed = completed);
+          setState(() {
+            _completed = completed;
+            if (_currentPosition < completed) _currentPosition = completed;
+            _currentDepth = 0;
+          });
+        },
+        onThinking: (position, total, depth) {
+          if (!mounted) return;
+          if (_currentPosition == position && _currentDepth == depth) return;
+          setState(() {
+            _currentPosition = position;
+            _currentDepth = depth;
+          });
+        },
+        onStageChanged: (stage) {
+          if (!mounted || _analysisStage == stage) return;
+          setState(() => _analysisStage = stage);
         },
       );
       if (!mounted) return;
@@ -347,7 +369,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   Widget _loadingView() {
     final total = widget.game.positions.length;
-    final progress = total == 0 ? 0.0 : _completed / total;
+    var progress = total == 0 ? 0.0 : _completed / total;
+    if (_currentDepth > 0 && _currentPosition > _completed && total > 0) {
+      final withinPosition =
+          (_currentDepth / GameAnalyzer.analysisDepth).clamp(0.0, 1.0);
+      progress = ((_currentPosition - 1 + withinPosition) / total)
+          .clamp(0.0, 1.0);
+    }
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
@@ -402,11 +430,22 @@ class _ReviewScreenState extends State<ReviewScreen> {
               ),
               const SizedBox(height: 10),
               Text(
-                '$_completed of $total positions',
+                _analysisStage,
                 style: const TextStyle(
                   color: AppColors.accent,
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                _currentDepth > 0
+                    ? 'Position $_currentPosition of $total  ·  Depth $_currentDepth/${GameAnalyzer.analysisDepth}'
+                    : '$_completed of $total positions',
+                style: const TextStyle(
+                  color: AppColors.muted,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 14),
@@ -447,7 +486,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'The chess engine stopped unexpectedly.\n$_error',
+                'Stockfish could not complete the analysis. The details below explain why.\n$_error',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: AppColors.muted,

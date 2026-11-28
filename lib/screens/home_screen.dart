@@ -11,6 +11,7 @@ import '../services/game_analyzer.dart';
 import '../services/pgn_parser.dart';
 import '../widgets/chess_board.dart';
 import 'coach_selection_screen.dart';
+import 'puzzle_home_screen.dart';
 import 'review_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -162,6 +163,19 @@ class _HomeScreenState extends State<HomeScreen>
                   widget.onCoachChanged?.call(coach);
                 },
               ),
+        ),
+      );
+    } finally {
+      _startPreview();
+    }
+  }
+
+  Future<void> _openPuzzles() async {
+    _pausePreview();
+    try {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PuzzleHomeScreen(coach: _coach),
         ),
       );
     } finally {
@@ -444,6 +458,22 @@ class _HomeScreenState extends State<HomeScreen>
           ],
         ),
         const Spacer(),
+        Tooltip(
+          message: 'Puzzle training',
+          child: IconButton(
+            onPressed: _openPuzzles,
+            icon: const Icon(Icons.extension_rounded),
+            color: AppColors.accent,
+            style: IconButton.styleFrom(
+              minimumSize: const Size(40, 40),
+              backgroundColor: AppColors.surface,
+              side: const BorderSide(color: AppColors.border),
+              shape: const CircleBorder(),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+            ),
+          ),
+        ),
         Tooltip(
           message: 'Change coach',
           child: Material(

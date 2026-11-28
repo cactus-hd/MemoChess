@@ -46,7 +46,9 @@ void main() {
     );
     expect(find.text('Consistent on-device analysis'), findsOneWidget);
     expect(
-      find.text('Stockfish 19 · fixed depth 18 · 3 lines · on device'),
+      find.text(
+        'Stockfish 19 · up to depth 18 · 600 ms/position · 3 lines · on device',
+      ),
       findsOneWidget,
     );
     expect(find.text('Analyze game'), findsOneWidget);
@@ -75,6 +77,13 @@ void main() {
 
     expect(find.text('2 / 4'), findsOneWidget);
     expect(find.text('The Creative Challenger'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('home exposes the puzzle training entry point', (tester) async {
+    await tester.pumpWidget(const ChessMemoApp(initialCoachId: 'gotham'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Puzzle training'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

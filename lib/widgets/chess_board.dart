@@ -18,6 +18,11 @@ class ChessBoard extends StatefulWidget {
     this.moveRatingAsset,
     this.moveRatingLabel,
     this.flipped = false,
+    this.onSquareTap,
+    this.selectedSquare,
+    this.legalTargets = const [],
+    this.clueSquare,
+    this.wrongSquares = const {},
   });
 
   final String fen;
@@ -31,6 +36,11 @@ class ChessBoard extends StatefulWidget {
   final String? moveRatingAsset;
   final String? moveRatingLabel;
   final bool flipped;
+  final ValueChanged<String>? onSquareTap;
+  final String? selectedSquare;
+  final List<String> legalTargets;
+  final String? clueSquare;
+  final Set<String> wrongSquares;
 
   @override
   State<ChessBoard> createState() => _ChessBoardState();
@@ -188,6 +198,28 @@ class _ChessBoardState extends State<ChessBoard>
                               ),
                             ),
                           ),
+                        if (widget.onSquareTap != null &&
+                            widget.selectedSquare != null)
+                          _squareOverlay(
+                            widget.selectedSquare!,
+                            cell,
+                            AppColors.accent.withValues(alpha: 0.42),
+                          ),
+                        if (widget.onSquareTap != null &&
+                            widget.clueSquare != null)
+                          _squareOverlay(
+                            widget.clueSquare!,
+                            cell,
+                            AppColors.blue.withValues(alpha: 0.38),
+                          ),
+                        if (widget.onSquareTap != null)
+                          ...widget.wrongSquares.map(
+                            (square) => _squareOverlay(
+                              square,
+                              cell,
+                              AppColors.danger.withValues(alpha: 0.45),
+                            ),
+                          ),
                         ...pieces
                             .where(
                               (piece) => !movingTargets.contains(piece.index),
@@ -197,9 +229,35 @@ class _ChessBoardState extends State<ChessBoard>
                           (capture) => _capturedPiece(capture, cell),
                         ),
                         ..._motions.map((motion) => _movingPiece(motion, cell)),
+                        if (widget.onSquareTap != null)
+                          ..._legalTargetIndicators(pieces, cell),
                         if (to != null && widget.moveRatingAsset != null)
                           _moveRatingBadge(to, cell),
                         if (widget.showCoordinates) ..._coordinates(cell),
+                        if (widget.onSquareTap != null)
+                          Positioned.fill(
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTapUp: (details) {
+                                final row =
+                                    (details.localPosition.dy / cell)
+                                        .floor()
+                                        .clamp(0, 7)
+                                        .toInt();
+                                final file =
+                                    (details.localPosition.dx / cell)
+                                        .floor()
+                                        .clamp(0, 7)
+                                        .toInt();
+                                final boardRow = widget.flipped ? 7 - row : row;
+                                final boardFile =
+                                    widget.flipped ? 7 - file : file;
+                                widget.onSquareTap!(
+                                  '${'abcdefgh'[boardFile]}${8 - boardRow}',
+                                );
+                              },
+                            ),
+                          ),
                       ],
                     ),
               );
@@ -380,6 +438,54 @@ class _ChessBoardState extends State<ChessBoard>
       height: cell,
       child: ColoredBox(color: color),
     );
+  }
+
+  Widget _squareOverlay(String square, double cell, Color color) {
+    final index = _squareIndex(square);
+    if (index == null) return const SizedBox.shrink();
+    return _highlight(_displayIndex(index), cell, color);
+  }
+
+  List<Widget> _legalTargetIndicators(List<_BoardPiece> pieces, double cell) {
+    final indicators = <Widget>[];
+    for (final square in widget.legalTargets) {
+      final index = _squareIndex(square);
+      if (index == null) continue;
+      final displayIndex = _displayIndex(index);
+      final occupied = pieces.any((piece) => piece.index == index);
+      indicators.add(
+        Positioned(
+          left: displayIndex % 8 * cell,
+          top: displayIndex ~/ 8 * cell,
+          width: cell,
+          height: cell,
+          child: Center(
+            child:
+                occupied
+                    ? Container(
+                      width: cell * 0.88,
+                      height: cell * 0.88,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Colors.black.withValues(alpha: 0.42),
+                          width: cell * 0.055,
+                        ),
+                      ),
+                    )
+                    : Container(
+                      width: cell * 0.24,
+                      height: cell * 0.24,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.black.withValues(alpha: 0.24),
+                      ),
+                    ),
+          ),
+        ),
+      );
+    }
+    return indicators;
   }
 
   int _displayIndex(int index) => widget.flipped ? 63 - index : index;
