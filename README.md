@@ -42,7 +42,6 @@ Android and iOS are supported; iOS builds require macOS and Xcode. The bundled S
 4. Analysis runs entirely on your device — no upload, no waiting on a server.
 5. Step through the moves, read the labels, and let your chosen coach explain the turning points.
 
-> Chess variants (Chess960, etc.) and non-standard PGNs are not guaranteed to be supported.
 
 ---
 ## The coaches
