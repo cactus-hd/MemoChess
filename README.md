@@ -53,7 +53,6 @@ Each coach has a distinct voice and a short voice preview so you can pick before
   <tr>
     <th align="center" width="25%">Coach</th>
     <th align="center" width="25%">Style</th>
-    <th align="center" width="50%">Best for</th>
   </tr>
   <tr>
     <td align="center">
