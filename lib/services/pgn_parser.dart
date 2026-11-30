@@ -79,20 +79,11 @@ class PgnParserService {
         positions: positions,
         moves: moves,
         rawPgn: cleaned,
-        whiteElo: _parseElo(parsed.headers['WhiteElo']),
-        blackElo: _parseElo(parsed.headers['BlackElo']),
-        variant: parsed.headers['Variant'],
       );
     } on FormatException {
       rethrow;
     } catch (error) {
       throw FormatException('Could not read this PGN: $error');
     }
-  }
-
-  int? _parseElo(String? header) {
-    final elo = int.tryParse(header?.trim() ?? '');
-    if (elo == null || elo < 1 || elo > 4000) return null;
-    return elo;
   }
 }

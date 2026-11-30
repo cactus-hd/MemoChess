@@ -23,6 +23,10 @@ class ChessBoard extends StatefulWidget {
     this.legalTargets = const [],
     this.clueSquare,
     this.wrongSquares = const {},
+    this.cornerRadius = 12,
+    this.showShadow = true,
+    this.moveHighlightColor,
+    this.suggestedMoveColor,
   });
 
   final String fen;
@@ -41,6 +45,10 @@ class ChessBoard extends StatefulWidget {
   final List<String> legalTargets;
   final String? clueSquare;
   final Set<String> wrongSquares;
+  final double cornerRadius;
+  final bool showShadow;
+  final Color? moveHighlightColor;
+  final Color? suggestedMoveColor;
 
   @override
   State<ChessBoard> createState() => _ChessBoardState();
@@ -154,18 +162,22 @@ class _ChessBoardState extends State<ChessBoard>
     return AspectRatio(
       aspectRatio: 1,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(widget.cornerRadius),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: const Color(0xFF6D543C),
-            border: Border.all(color: AppColors.border, width: 1),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.accent.withValues(alpha: 0.10),
-                blurRadius: 18,
-                spreadRadius: 1,
-              ),
-            ],
+            border: widget.cornerRadius > 0
+                ? Border.all(color: AppColors.border, width: 1)
+                : null,
+            boxShadow: widget.showShadow
+                ? [
+                    BoxShadow(
+                      color: AppColors.accent.withValues(alpha: 0.10),
+                      blurRadius: 18,
+                      spreadRadius: 1,
+                    ),
+                  ]
+                : const [],
           ),
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -195,6 +207,8 @@ class _ChessBoardState extends State<ChessBoard>
                               painter: _MoveArrowPainter(
                                 fromIndex: arrowFrom,
                                 toIndex: arrowTo,
+                                color: widget.suggestedMoveColor ??
+                                    const Color(0xFF9D8CFF),
                               ),
                             ),
                           ),
@@ -271,7 +285,8 @@ class _ChessBoardState extends State<ChessBoard>
   Color get _lastMoveHighlightColor {
     final progress = _moveController.isAnimating ? _moveController.value : 1.0;
     final alpha = (74 + 48 * progress).round();
-    return Color.fromARGB(alpha, 87, 196, 111);
+    final base = widget.moveHighlightColor ?? const Color(0xFF57C46F);
+    return base.withValues(alpha: alpha / 255);
   }
 
   Widget _positionPiece(_BoardPiece piece, double cell) {
@@ -571,10 +586,15 @@ class _CapturedPiece {
 }
 
 class _MoveArrowPainter extends CustomPainter {
-  const _MoveArrowPainter({required this.fromIndex, required this.toIndex});
+  const _MoveArrowPainter({
+    required this.fromIndex,
+    required this.toIndex,
+    required this.color,
+  });
 
   final int fromIndex;
   final int toIndex;
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -591,7 +611,7 @@ class _MoveArrowPainter extends CustomPainter {
     final adjustedEnd = end - direction * (cell * 0.30);
     final paint =
         Paint()
-          ..color = const Color(0xCC9D8CFF)
+          ..color = color.withValues(alpha: 0.80)
           ..strokeWidth = cell * 0.12
           ..strokeCap = StrokeCap.round
           ..style = PaintingStyle.stroke;
@@ -614,10 +634,12 @@ class _MoveArrowPainter extends CustomPainter {
             base.dy - normal.dy * headWidth,
           )
           ..close();
-    canvas.drawPath(arrow, Paint()..color = const Color(0xDD9D8CFF));
+    canvas.drawPath(arrow, Paint()..color = color.withValues(alpha: 0.88));
   }
 
   @override
   bool shouldRepaint(covariant _MoveArrowPainter oldDelegate) =>
-      oldDelegate.fromIndex != fromIndex || oldDelegate.toIndex != toIndex;
+      oldDelegate.fromIndex != fromIndex ||
+      oldDelegate.toIndex != toIndex ||
+      oldDelegate.color != color;
 }

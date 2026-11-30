@@ -1,13 +1,7 @@
-abstract interface class OpeningMoveProvider {
-  bool isBookMove(List<String> sanMoves, int ply);
-}
-
-class OpeningBook implements OpeningMoveProvider {
+class OpeningBook {
   const OpeningBook();
 
-  static const sourceDescription = 'Curated offline lines; limited coverage';
-
-  /// Matches a small curated set of SAN lines, not a complete opening database.
+  /// Matches common offline theory lines; unmatched continuations stay unrated.
   static const _bookLines = [
     'e4 e5 Nf3 Nc6 Bc4 Bc5',
     'e4 e5 Nf3 Nc6 Bc4 Nf6',
@@ -43,7 +37,6 @@ class OpeningBook implements OpeningMoveProvider {
     for (final line in _bookLines) ..._prefixesFor(line),
   };
 
-  @override
   bool isBookMove(List<String> sanMoves, int ply) {
     if (ply < 0 || ply >= sanMoves.length) return false;
     return _bookPrefixes.contains(sanMoves.take(ply + 1).join(' '));
