@@ -12,17 +12,27 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
-    'every stage has a varied, correctly themed six-plus-boss session',
+    'all 60 stages have complete, unique themed puzzle sessions',
     () async {
       final catalog = await PuzzleCatalog.load();
       expect(catalog.totalPuzzleCount, 260);
 
+      expect(PuzzleStage.all, hasLength(60));
+      expect(PuzzleStage.all.map((stage) => stage.id).toSet(), hasLength(60));
+      final allPuzzleIds = <String>{};
       for (final stage in PuzzleStage.all) {
         final session = catalog.createSession(stage, random: Random(stage.id));
-        expect(session, hasLength(7), reason: 'Stage ${stage.id}');
+        expect(
+          session,
+          hasLength(stage.normalPuzzleCount + 1),
+          reason: 'Stage ${stage.id}',
+        );
         expect(session.last.isBoss, isTrue, reason: 'Stage ${stage.id}');
-        expect(session.map((puzzle) => puzzle.id).toSet(), hasLength(7));
+        expect(session.map((puzzle) => puzzle.id).toSet(), hasLength(session.length));
         expect(session.where((puzzle) => puzzle.isBoss), hasLength(1));
+        for (final puzzle in session) {
+          expect(allPuzzleIds.add(puzzle.id), isTrue, reason: 'Duplicate ${puzzle.id}');
+        }
         for (final group in stage.normalGroups) {
           expect(
             session
@@ -39,26 +49,26 @@ void main() {
         }
       }
 
-      final promotionSession = catalog.createSession(
-        PuzzleStage.byId(15)!,
-        random: Random(15),
-      );
-      expect(
-        promotionSession
-            .take(6)
-            .where(
-              (puzzle) =>
-                  puzzle.themeIds.contains('promotion') &&
-                  !puzzle.themeIds.contains('underPromotion'),
-            ),
-        hasLength(4),
-      );
-      expect(
-        promotionSession
-            .take(6)
-            .where((puzzle) => puzzle.themeIds.contains('underPromotion')),
-        hasLength(2),
-      );
+      final promotionStages = [43, 44, 45];
+      for (final stageId in promotionStages) {
+        final promotionSession = catalog.createSession(
+          PuzzleStage.byId(stageId)!,
+          random: Random(stageId),
+        );
+        expect(promotionSession.last.isBoss, isTrue);
+        expect(
+          promotionSession.take(promotionSession.length - 1).every(
+            (puzzle) =>
+                puzzle.themeIds.contains('promotion') ||
+                puzzle.themeIds.contains('underPromotion') ||
+                puzzle.themeIds.contains('endgame') ||
+                puzzle.themeIds.contains('advancedPawn') ||
+                puzzle.themeIds.contains('mate') ||
+                puzzle.themeIds.contains('crushing'),
+          ),
+          isTrue,
+        );
+      }
     },
   );
 
@@ -145,7 +155,7 @@ void main() {
     },
   );
 
-  test('progress round-trips and unlocks the next stage after completion', () {
+  test('progress round-trips and advances the recommended path', () {
     final progress = PuzzleProgress()
         .recordedAttempt('puzzle-1')
         .recordedHint('puzzle-1')
@@ -162,4 +172,46 @@ void main() {
     expect(restored.hintedPuzzleIds, contains('puzzle-1'));
     expect(restored.totalPuzzlesSolved, 1);
   });
+
+  test('legacy 20-stage progress migrates to the new 60-stage path', () {
+    final migrated = PuzzleProgress.fromJson({
+      'unlockedStageId': 2,
+      'lastOpenedStageId': 3,
+      'completedStageIds': [1],
+      'stageStarsById': {'1': 2},
+    });
+    expect(migrated.unlockedStageId, 4);
+    expect(migrated.lastOpenedStageId, 7);
+    expect(migrated.completedStageIds, contains(1));
+    expect(migrated.stageStarsById[1], 2);
+  });
+
+  test('a stage completion advances even with zero earned stars', () {
+    final progress = PuzzleProgress().completedStage(1, 0);
+    expect(progress.completedStageIds, contains(1));
+    expect(progress.unlockedStageId, 2);
+    expect(progress.stageStarsById[1], 0);
+    expect(PuzzleStage.byId(60), isNotNull);
+  });
+
+
+  test('skipping puzzles still completes the session without a boss gate', () async {
+    final catalog = await PuzzleCatalog.load();
+    final stage = PuzzleStage.byId(1)!;
+    final puzzles = catalog.createSession(stage, random: Random(1));
+    final session = PuzzleSessionController(stage: stage, puzzles: puzzles);
+    addTearDown(session.dispose);
+
+    while (!session.isSessionComplete) {
+      session.skipPuzzle();
+      session.nextPuzzle();
+    }
+
+    expect(session.results, hasLength(stage.normalPuzzleCount + 1));
+    expect(session.results.every((result) => !result.solved), isTrue);
+    final progress = PuzzleProgress().completedStage(stage.id, 0);
+    expect(progress.completedStageIds, contains(stage.id));
+    expect(progress.unlockedStageId, stage.id + 1);
+  });
+
 }

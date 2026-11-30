@@ -80,7 +80,7 @@ class PuzzleSessionController extends ChangeNotifier {
   final Set<String> _resolvedPuzzleIds = {};
 
   String get themeLabel {
-    if (stage.id == 20) return 'Mixed tactics';
+    if (stage.themeIds.isEmpty) return 'Mixed tactics';
     const labels = {
       'mateIn1': 'Mate in One',
       'mateIn2': 'Mate in Two',
@@ -161,7 +161,7 @@ class PuzzleSessionController extends ChangeNotifier {
       move = _position.normalizeMove(move);
     }
 
-    if (stage.id == 1) {
+    if (stage.id <= 3) {
       final nextPosition = _position.makeSan(move).$1;
       if (nextPosition.isCheckmate) {
         _applyUserMove(move);
@@ -330,7 +330,7 @@ class PuzzleSessionController extends ChangeNotifier {
   }
 
   String _conceptHint() {
-    if (stage.id == 20) {
+    if (stage.themeIds.isEmpty) {
       return 'Compare checks, captures, and threats before choosing a move.';
     }
     final theme =

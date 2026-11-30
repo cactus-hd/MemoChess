@@ -284,19 +284,25 @@ class _PuzzleSessionScreenState extends State<PuzzleSessionScreen> {
       return;
     }
 
-    final cleared = _session.solvedNormalCount >= 5 && _session.bossSolved;
-    if (cleared) {
-      final stars =
-          _session.totalStars >= 18
-              ? 3
-              : _session.totalStars >= 12
-              ? 2
-              : 1;
-      _progress = _progress.completedStage(widget.stage.id, stars);
-      await _saveProgress();
-      if (!mounted) return;
-      _playSound('game-end');
-    }
+    // A stage is a self-contained practice session, not an unlock gate.
+    // Finishing every puzzle (including skipped puzzles) always records the
+    // stage as completed so Next Level is never blocked by a star threshold.
+    final results = _session.results;
+    final solvedCount = results.where((result) => result.solved).length;
+    final perfectCount = results
+        .where((result) => result.solved && result.stars == 3)
+        .length;
+    final stars = solvedCount == results.length && perfectCount == results.length
+        ? 3
+        : solvedCount >= (results.length * 0.7).ceil()
+            ? 2
+            : solvedCount > 0
+                ? 1
+                : 0;
+    _progress = _progress.completedStage(widget.stage.id, stars);
+    await _saveProgress();
+    if (!mounted) return;
+    _playSound('game-end');
     setState(() {});
   }
 
@@ -590,7 +596,7 @@ class _PuzzleSessionScreenState extends State<PuzzleSessionScreen> {
       borderRadius: BorderRadius.circular(99),
     ),
     child: Text(
-      _session.isCompleted && widget.stage.id == 20
+      _session.isCompleted && widget.stage.themeIds.isEmpty
           ? _session.currentPuzzle.themeIds.join(' · ')
           : _session.themeLabel,
       maxLines: 1,
@@ -628,8 +634,6 @@ class _PuzzleSessionScreenState extends State<PuzzleSessionScreen> {
 
   Widget _resolvedCard() {
     final result = _session.results.last;
-    final normalCount = _session.solvedNormalCount;
-    final bossSolved = _session.bossSolved;
     final line = _session.currentPuzzle.solutionSan.join(' ');
     return Container(
       padding: const EdgeInsets.all(12),
@@ -696,22 +700,13 @@ class _PuzzleSessionScreenState extends State<PuzzleSessionScreen> {
                   : 'Finish Stage',
             ),
           ),
-          if (_session.isBoss && !bossSolved)
-            Padding(
-              padding: const EdgeInsets.only(top: 5),
-              child: Text(
-                'Solve the boss and at least 5 of 6 regular puzzles to unlock the next stage ($normalCount/6 solved).',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.muted, fontSize: 9),
-              ),
-            ),
         ],
       ),
     );
   }
 
   String _explanation() {
-    if (widget.stage.id == 20) {
+    if (widget.stage.themeIds.isEmpty) {
       return 'Mixed tactics: identify the actual threat and calculate the forcing line.';
     }
     return switch (_session.themeLabel) {
@@ -734,84 +729,233 @@ class _PuzzleSessionScreenState extends State<PuzzleSessionScreen> {
     };
   }
 
-  Widget _stageResult() {
-    final cleared = _session.solvedNormalCount >= 5 && _session.bossSolved;
-    final stars = cleared ? _progress.stageStarsById[widget.stage.id] ?? 1 : 0;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Image.asset(widget.coach.asset, width: 82, height: 82),
-              const SizedBox(height: 16),
-              Text(
-                cleared ? 'Stage complete!' : 'One more run?',
-                style: const TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                cleared
-                    ? PuzzleCoachCommentary.stageCompleted(
-                      widget.coach,
-                      widget.stage,
-                      stars,
-                    )
-                    : 'Solve at least 5 regular puzzles and the boss to unlock the next stage.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.muted, height: 1.5),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(
-                  3,
-                  (index) => Icon(
-                    index < stars
-                        ? Icons.star_rounded
-                        : Icons.star_border_rounded,
-                    color: AppColors.warning,
-                    size: 30,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '${_session.solvedNormalCount}/6 regular · '
-                '${_session.bossSolved ? 'Boss solved' : 'Boss not solved'} · '
-                '${_session.totalStars}/21 stars',
-                style: const TextStyle(fontSize: 11),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.map_outlined),
-                  label: Text(
-                    widget.stage.id == 20
-                        ? 'Return to Journey'
-                        : 'Continue to Journey',
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: _restartStage,
-                icon: const Icon(Icons.replay_rounded),
-                label: const Text('Review Stage'),
-              ),
-            ],
-          ),
+  Future<void> _continueNextStage() async {
+    if (widget.stage.id >= PuzzleStage.totalStageCount) {
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+
+    final nextStage = PuzzleStage.byId(widget.stage.id + 1);
+    if (nextStage == null) {
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+
+    _progress = _progress.openedStage(nextStage.id);
+    await _saveProgress();
+    if (!mounted) return;
+    final nextProgress = _progress;
+
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => PuzzleSessionScreen(
+          catalog: widget.catalog,
+          stage: nextStage,
+          coach: widget.coach,
+          progressStore: widget.progressStore,
+          initialProgress: nextProgress,
         ),
       ),
     );
   }
+
+  Widget _stageResult() {
+    final results = _session.results;
+    final solvedCount = results.where((result) => result.solved).length;
+    final totalCount = _session.totalPuzzles;
+    final stars = _progress.stageStarsById[widget.stage.id] ?? 0;
+    final isFinalStage = widget.stage.id == PuzzleStage.totalStageCount;
+
+    return Container(
+      color: AppColors.background,
+      child: Center(
+        child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(22, 26, 22, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 92,
+                    height: 92,
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      color: AppColors.accent.withValues(alpha: 0.12),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppColors.accent.withValues(alpha: 0.32),
+                      ),
+                    ),
+                    child: Image.asset(
+                      widget.coach.asset,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const Icon(
+                        Icons.emoji_events_rounded,
+                        color: AppColors.accent,
+                        size: 48,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 17),
+                  Text(
+                    isFinalStage ? 'Training path complete!' : 'Level finished',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 25,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                  Text(
+                    isFinalStage
+                        ? 'You reached the end of all 60 levels. Keep practising any level to improve your score.'
+                        : 'Good work. Your next level is ready whenever you are.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 12,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 17),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(
+                      3,
+                      (index) => Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: Icon(
+                          index < stars
+                              ? Icons.star_rounded
+                              : Icons.star_border_rounded,
+                          color: AppColors.warning,
+                          size: 34,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Container(
+                    padding: const EdgeInsets.all(15),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _resultStat(
+                            '$solvedCount/$totalCount',
+                            'SOLVED',
+                            Icons.check_circle_outline_rounded,
+                          ),
+                        ),
+                        Container(
+                          width: 1,
+                          height: 42,
+                          color: AppColors.border,
+                        ),
+                        Expanded(
+                          child: _resultStat(
+                            '${_session.totalStars}/${totalCount * 3}',
+                            'PUZZLE STARS',
+                            Icons.stars_rounded,
+                          ),
+                        ),
+                        Container(
+                          width: 1,
+                          height: 42,
+                          color: AppColors.border,
+                        ),
+                        Expanded(
+                          child: _resultStat(
+                            '$stars/3',
+                            'LEVEL SCORE',
+                            Icons.emoji_events_outlined,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _continueNextStage,
+                      icon: Icon(
+                        isFinalStage
+                            ? Icons.map_outlined
+                            : Icons.arrow_forward_rounded,
+                      ),
+                      label: Text(
+                        isFinalStage ? 'Back to training path' : 'Next Level',
+                      ),
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 9),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _restartStage,
+                          icon: const Icon(Icons.replay_rounded, size: 17),
+                          label: const Text('Replay level'),
+                        ),
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => Navigator.of(context).pop(),
+                          icon: const Icon(Icons.grid_view_rounded, size: 17),
+                          label: const Text('All levels'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    '${widget.stage.title} · ${widget.stage.chapter}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ),
+      ),
+    );
+  }
+
+  Widget _resultStat(String value, String label, IconData icon) => Column(
+    children: [
+      Icon(icon, color: AppColors.accent, size: 17),
+      const SizedBox(height: 5),
+      Text(
+        value,
+        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+      ),
+      const SizedBox(height: 2),
+      Text(
+        label,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          color: AppColors.muted,
+          fontSize: 8,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 0.4,
+        ),
+      ),
+    ],
+  );
 
   String _promotionName(String role) => switch (role) {
     'q' => 'Queen',

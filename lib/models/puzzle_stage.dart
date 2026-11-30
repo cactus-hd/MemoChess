@@ -38,7 +38,7 @@ class PuzzleStage {
   int get normalPuzzleCount =>
       normalGroups.fold(0, (total, group) => total + group.count);
 
-  static const all = <PuzzleStage>[
+  static const _baseStages = <PuzzleStage>[
     PuzzleStage(
       id: 1,
       title: 'Mate in One',
@@ -362,6 +362,120 @@ class PuzzleStage {
       ],
     ),
   ];
+
+  /// Three progressively harder levels are created from each original theme.
+  /// The puzzle catalogue is split with the same 1:3 mapping.
+  static final List<PuzzleStage> all = _buildAll();
+
+  // Exact rating bands for the bundled CC0 puzzle records, ordered by level.
+  static const List<List<int>> _datasetRatingRanges = [
+    [604, 656],
+    [678, 749],
+    [768, 850],
+    [666, 767],
+    [772, 827],
+    [863, 900],
+    [745, 805],
+    [814, 857],
+    [880, 950],
+    [758, 808],
+    [868, 897],
+    [897, 987],
+    [830, 896],
+    [901, 951],
+    [964, 1044],
+    [862, 930],
+    [936, 996],
+    [1068, 1099],
+    [908, 924],
+    [936, 970],
+    [974, 1145],
+    [962, 1032],
+    [1046, 1093],
+    [1095, 1191],
+    [1020, 1057],
+    [1156, 1174],
+    [1175, 1243],
+    [1050, 1126],
+    [1155, 1209],
+    [1212, 1289],
+    [1127, 1182],
+    [1189, 1265],
+    [1292, 1349],
+    [1153, 1210],
+    [1269, 1340],
+    [1347, 1399],
+    [1227, 1322],
+    [1347, 1389],
+    [1391, 1447],
+    [1256, 1317],
+    [1326, 1440],
+    [1463, 1497],
+    [1335, 1399],
+    [1402, 1442],
+    [1457, 1547],
+    [1350, 1437],
+    [1480, 1525],
+    [1528, 1595],
+    [1470, 1487],
+    [1487, 1530],
+    [1558, 1646],
+    [1491, 1569],
+    [1596, 1667],
+    [1673, 1695],
+    [1527, 1612],
+    [1639, 1700],
+    [1704, 1746],
+    [1172, 1234],
+    [1260, 1462],
+    [1465, 1850],
+  ];
+
+  static List<PuzzleStage> _buildAll() {
+    const partNames = ['Foundation', 'Practice', 'Challenge'];
+    final stages = <PuzzleStage>[];
+
+    for (final source in _baseStages) {
+      final availableThemes = source.themeIds.isNotEmpty
+          ? source.themeIds
+          : source.normalGroups
+              .expand((group) => group.themeIds)
+              .toSet()
+              .toList(growable: false);
+
+      for (var part = 0; part < 3; part++) {
+        final levelId = ((source.id - 1) * 3) + part + 1;
+        final ratingRange = _datasetRatingRanges[levelId - 1];
+        final lower = ratingRange[0];
+        final upper = ratingRange[1];
+        stages.add(
+          PuzzleStage(
+            id: levelId,
+            title: '${source.title} · ${partNames[part]}',
+            chapter: source.chapter,
+            skill: source.skill,
+            description:
+                '${source.description} This is part ${part + 1} of 3.',
+            lesson: source.lesson,
+            themeIds: source.themeIds,
+            ratingMin: lower,
+            ratingMax: upper,
+            normalGroups: [
+              PuzzleThemeGroup(
+                themeIds: availableThemes,
+                count: part == 2 ? 4 : 3,
+              ),
+            ],
+          ),
+        );
+      }
+    }
+
+    assert(stages.length == 60);
+    return List.unmodifiable(stages);
+  }
+
+  static const int totalStageCount = 60;
 
   static PuzzleStage? byId(int id) {
     for (final stage in all) {

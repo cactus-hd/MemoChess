@@ -19,19 +19,28 @@ class PuzzleProgress {
        hintedPuzzleIds = Set.unmodifiable(hintedPuzzleIds);
 
   factory PuzzleProgress.fromJson(Map<String, dynamic> json) {
+    final schemaVersion = json['schemaVersion'] is int
+        ? json['schemaVersion'] as int
+        : 1;
+    int migrateStageId(int value) {
+      final safe = value.clamp(1, schemaVersion < 2 ? 20 : 60).toInt();
+      return schemaVersion < 2 ? ((safe - 1) * 3) + 1 : safe;
+    }
     int readInt(Object? value, int fallback) =>
         value is int && value >= 0 ? value : fallback;
-    Set<int> readIntSet(Object? value) =>
-        value is List
-            ? value.whereType<int>().where((item) => item > 0).toSet()
-            : <int>{};
+    Set<int> readIntSet(Object? value) => value is List
+        ? value.whereType<int>().where((item) => item > 0).map(migrateStageId).toSet()
+        : <int>{};
     Set<String> readStringSet(Object? value) =>
         value is List ? value.whereType<String>().toSet() : <String>{};
     Map<int, int> readIntMap(Object? value) {
       if (value is! Map) return <int, int>{};
       return value.map((key, item) {
         final parsedKey = int.tryParse(key.toString());
-        return MapEntry(parsedKey ?? 0, item is int && item >= 0 ? item : 0);
+        return MapEntry(
+          parsedKey == null || parsedKey <= 0 ? 0 : migrateStageId(parsedKey),
+          item is int && item >= 0 ? item : 0,
+        );
       })..removeWhere((key, _) => key <= 0);
     }
 
@@ -44,9 +53,8 @@ class PuzzleProgress {
     }
 
     return PuzzleProgress(
-      unlockedStageId: readInt(json['unlockedStageId'], 1).clamp(1, 20).toInt(),
-      lastOpenedStageId:
-          readInt(json['lastOpenedStageId'], 1).clamp(1, 20).toInt(),
+      unlockedStageId: migrateStageId(readInt(json['unlockedStageId'], 1)),
+      lastOpenedStageId: migrateStageId(readInt(json['lastOpenedStageId'], 1)),
       completedStageIds: readIntSet(json['completedStageIds']),
       stageStarsById: readIntMap(json['stageStarsById']),
       puzzleAttemptsById: readStringIntMap(json['puzzleAttemptsById']),
@@ -79,6 +87,7 @@ class PuzzleProgress {
       stageStarsById.values.fold(0, (total, stars) => total + stars);
 
   Map<String, Object> toJson() => {
+    'schemaVersion': 2,
     'unlockedStageId': unlockedStageId,
     'lastOpenedStageId': lastOpenedStageId,
     'completedStageIds': completedStageIds.toList()..sort(),
@@ -118,18 +127,21 @@ class PuzzleProgress {
     );
   }
 
+  /// Finishing a level always advances the recommended path. Levels are not
+  /// locked, so even a run with skips records completion and can continue.
   PuzzleProgress completedStage(int stageId, int stars) {
-    if (stars <= 0) return this;
+    final safeStageId = stageId.clamp(1, 60).toInt();
+    final safeStars = stars.clamp(0, 3).toInt();
     final updatedStars = Map<int, int>.of(stageStarsById);
-    final previousStars = updatedStars[stageId] ?? 0;
-    updatedStars[stageId] = stars > previousStars ? stars : previousStars;
+    final previousStars = updatedStars[safeStageId] ?? 0;
+    updatedStars[safeStageId] = safeStars > previousStars
+        ? safeStars
+        : previousStars;
+    final nextStage = safeStageId < 60 ? safeStageId + 1 : 60;
     return _copy(
-      completedStageIds: {...completedStageIds, stageId},
+      completedStageIds: {...completedStageIds, safeStageId},
       stageStarsById: updatedStars,
-      unlockedStageId:
-          stageId < 20 && stageId >= unlockedStageId
-              ? stageId + 1
-              : unlockedStageId,
+      unlockedStageId: nextStage > unlockedStageId ? nextStage : unlockedStageId,
     );
   }
 

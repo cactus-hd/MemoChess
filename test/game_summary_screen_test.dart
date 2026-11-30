@@ -82,12 +82,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Game Review'), findsOneWidget);
+    expect(find.byType(GameSummaryScreen), findsOneWidget);
+    expect(find.text('Start Review'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Players'),
+      260,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Players'), findsOneWidget);
     expect(find.text('Accuracy'), findsOneWidget);
-    expect(find.text('Move ratings'), findsOneWidget);
     expect(find.text('White player'), findsOneWidget);
     expect(find.text('Black player'), findsOneWidget);
-    expect(find.text('Start Review'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Move ratings'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Move ratings'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.text('Start Review'));

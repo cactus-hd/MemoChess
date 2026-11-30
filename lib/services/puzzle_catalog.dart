@@ -53,9 +53,9 @@ class PuzzleCatalog {
           .toList(growable: false);
       final normal = stageRecords.where((puzzle) => !puzzle.isBoss).length;
       final bosses = stageRecords.where((puzzle) => puzzle.isBoss).length;
-      if (normal < 7 || bosses != 1) {
+      if (normal != stage.normalPuzzleCount || bosses != 1) {
         throw FormatException(
-          'Stage ${stage.id} needs at least 7 puzzles and exactly 1 boss.',
+          'Stage ${stage.id} needs ${stage.normalPuzzleCount} normal puzzles and exactly 1 boss.',
         );
       }
       for (final group in stage.normalGroups) {

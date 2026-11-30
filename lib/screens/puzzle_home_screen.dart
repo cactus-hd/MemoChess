@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
@@ -39,32 +41,25 @@ class _PuzzleHomeScreenState extends State<PuzzleHomeScreen> {
     await _loadFuture;
   }
 
-  Future<void> _previewStage(
+  Future<void> _openStage(
     PuzzleCatalog catalog,
     PuzzleProgress progress,
     PuzzleStage stage,
   ) async {
-    if (stage.id > progress.unlockedStageId) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Complete the previous stage to unlock this one.'),
-        ),
-      );
-      return;
-    }
-
     final shouldStart = await showModalBottomSheet<bool>(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
-      builder:
-          (context) => _StagePreviewSheet(
-            coach: widget.coach,
-            stage: stage,
-            bestStars: progress.stageStarsById[stage.id] ?? 0,
-            isCompleted: progress.completedStageIds.contains(stage.id),
-          ),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (_) => _StagePreviewSheet(
+        coach: widget.coach,
+        stage: stage,
+        bestStars: progress.stageStarsById[stage.id] ?? 0,
+        isCompleted: progress.completedStageIds.contains(stage.id),
+      ),
     );
     if (shouldStart != true || !mounted) return;
 
@@ -73,36 +68,50 @@ class _PuzzleHomeScreenState extends State<PuzzleHomeScreen> {
     if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder:
-            (_) => PuzzleSessionScreen(
-              catalog: catalog,
-              stage: stage,
-              coach: widget.coach,
-              progressStore: _progressStore,
-              initialProgress: updatedProgress,
-            ),
+        builder: (_) => PuzzleSessionScreen(
+          catalog: catalog,
+          stage: stage,
+          coach: widget.coach,
+          progressStore: _progressStore,
+          initialProgress: updatedProgress,
+        ),
       ),
     );
     if (mounted) await _reload();
   }
 
-  Future<void> _continue(PuzzleCatalog catalog, PuzzleProgress progress) async {
-    final stage = PuzzleStage.byId(progress.unlockedStageId);
-    if (stage != null) await _previewStage(catalog, progress, stage);
+  Future<void> _continue(
+    PuzzleCatalog catalog,
+    PuzzleProgress progress,
+  ) async {
+    final stage = PuzzleStage.byId(
+      progress.unlockedStageId.clamp(1, PuzzleStage.totalStageCount).toInt(),
+    );
+    if (stage != null) await _openStage(catalog, progress, stage);
+  }
+
+  Future<void> _surpriseMe(
+    PuzzleCatalog catalog,
+    PuzzleProgress progress,
+  ) async {
+    final stages = PuzzleStage.all;
+    final stage = stages[Random().nextInt(stages.length)];
+    await _openStage(catalog, progress, stage);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: FutureBuilder<(PuzzleCatalog, PuzzleProgress)>(
           future: _loadFuture,
           builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return _loadError(snapshot.error!);
-            }
+            if (snapshot.hasError) return _loadError(snapshot.error!);
             if (!snapshot.hasData) {
-              return const Center(child: CircularProgressIndicator());
+              return const Center(
+                child: CircularProgressIndicator(color: AppColors.accent),
+              );
             }
             final (catalog, progress) = snapshot.data!;
             return _journey(catalog, progress);
@@ -114,30 +123,48 @@ class _PuzzleHomeScreenState extends State<PuzzleHomeScreen> {
 
   Widget _journey(PuzzleCatalog catalog, PuzzleProgress progress) {
     final completedCount = progress.completedStageIds.length;
-    final progressValue = completedCount / PuzzleStage.all.length;
+    final progressValue = completedCount / PuzzleStage.totalStageCount;
     final chapters = <String, List<PuzzleStage>>{};
     for (final stage in PuzzleStage.all) {
-      chapters.putIfAbsent(stage.chapter, () => []).add(stage);
+      chapters.putIfAbsent(stage.chapter, () => <PuzzleStage>[]).add(stage);
     }
+    final continueStage = progress.unlockedStageId
+        .clamp(1, PuzzleStage.totalStageCount)
+        .toInt();
 
     return CustomScrollView(
-      key: const PageStorageKey<String>('puzzle-journey'),
+      key: const PageStorageKey<String>('puzzle-training-home'),
+      physics: const BouncingScrollPhysics(),
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 30),
           sliver: SliverList(
             delegate: SliverChildListDelegate([
               _topBar(),
               const SizedBox(height: 18),
-              _journeyHeader(progress, completedCount, progressValue),
-              const SizedBox(height: 18),
-              _continueButton(catalog, progress),
-              const SizedBox(height: 24),
+              _hero(progress, completedCount, progressValue, catalog),
+              const SizedBox(height: 14),
+              _stats(progress, completedCount),
+              const SizedBox(height: 22),
+              _continueCard(
+                catalog,
+                progress,
+                continueStage,
+                completedCount == PuzzleStage.totalStageCount,
+              ),
+              const SizedBox(height: 10),
+              _surpriseButton(catalog, progress),
+              const SizedBox(height: 26),
+              _sectionHeading(
+                'Your training path',
+                '60 open levels · choose any stage',
+              ),
+              const SizedBox(height: 14),
               for (final entry in chapters.entries) ...[
-                _chapterHeader(entry.key, entry.value.first.id),
-                const SizedBox(height: 8),
-                _chapterPath(catalog, progress, entry.value),
-                const SizedBox(height: 24),
+                _chapterHeading(entry.key, entry.value),
+                const SizedBox(height: 11),
+                _stageGrid(catalog, progress, entry.value),
+                const SizedBox(height: 25),
               ],
               _attribution(),
             ]),
@@ -151,6 +178,7 @@ class _PuzzleHomeScreenState extends State<PuzzleHomeScreen> {
     children: [
       IconButton(
         tooltip: 'Back',
+        visualDensity: VisualDensity.compact,
         onPressed: () => Navigator.of(context).pop(),
         icon: const Icon(Icons.arrow_back_rounded),
       ),
@@ -165,78 +193,153 @@ class _PuzzleHomeScreenState extends State<PuzzleHomeScreen> {
         ),
       ),
       const Spacer(),
-      Image.asset(widget.coach.asset, width: 34, height: 34),
-      const SizedBox(width: 8),
-      Text(
-        widget.coach.name,
-        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.psychology_alt_rounded,
+                color: AppColors.accent, size: 16),
+            const SizedBox(width: 6),
+            Text(
+              widget.coach.name,
+              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800),
+            ),
+          ],
+        ),
       ),
     ],
   );
 
-  Widget _journeyHeader(
+  Widget _hero(
     PuzzleProgress progress,
     int completedCount,
     double progressValue,
+    PuzzleCatalog catalog,
   ) => Container(
     padding: const EdgeInsets.all(18),
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(22),
-      gradient: LinearGradient(
+      borderRadius: BorderRadius.circular(24),
+      gradient: const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [
-          widget.coach.color.withValues(alpha: 0.18),
-          AppColors.surface,
-          AppColors.surface,
-        ],
+        colors: [Color(0xFF3A4930), Color(0xFF303A2D), AppColors.surface],
       ),
-      border: Border.all(color: widget.coach.color.withValues(alpha: 0.34)),
+      border: Border.all(color: AppColors.accent.withValues(alpha: 0.38)),
+      boxShadow: [
+        BoxShadow(
+          color: AppColors.accent.withValues(alpha: 0.08),
+          blurRadius: 25,
+          offset: const Offset(0, 12),
+        ),
+      ],
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Tactics Journey',
-          style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900),
-        ),
-        const SizedBox(height: 10),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            CircleAvatar(
-              radius: 22,
-              backgroundColor: widget.coach.color.withValues(alpha: 0.14),
-              child: Image.asset(widget.coach.asset),
-            ),
-            const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                PuzzleCoachCommentary.stageIntro(
-                  widget.coach,
-                  PuzzleStage.all[progress.unlockedStageId - 1],
-                ),
-                style: const TextStyle(
-                  color: AppColors.text,
-                  fontSize: 12,
-                  height: 1.45,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.accent.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(30),
+                    ),
+                    child: const Text(
+                      'TACTICS LAB',
+                      style: TextStyle(
+                        color: Color(0xFFB9E58B),
+                        fontSize: 9,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 13),
+                  const Text(
+                    'See the move.\nOwn the position.',
+                    style: TextStyle(
+                      fontSize: 24,
+                      height: 1.08,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.6,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${catalog.totalPuzzleCount} curated puzzles across 60 levels.',
+                    style: const TextStyle(
+                      color: Color(0xFFCFD2C9),
+                      fontSize: 11,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              width: 68,
+              height: 68,
+              decoration: BoxDecoration(
+                color: AppColors.background.withValues(alpha: 0.45),
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.accent.withValues(alpha: 0.4)),
+              ),
+              padding: const EdgeInsets.all(9),
+              child: Image.asset(
+                widget.coach.asset,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const Icon(
+                  Icons.school_rounded,
+                  color: AppColors.accent,
+                  size: 34,
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 18),
         Row(
           children: [
-            _stat(Icons.flag_rounded, '$completedCount / 20', 'stages'),
-            const SizedBox(width: 20),
-            _stat(Icons.star_rounded, '${progress.totalStars}', 'stars'),
-            const Spacer(),
+            Expanded(
+              child: Text(
+                PuzzleCoachCommentary.stageIntro(
+                  widget.coach,
+                  PuzzleStage.all[
+                    progress.unlockedStageId
+                        .clamp(1, PuzzleStage.totalStageCount)
+                        .toInt() -
+                    1
+                  ],
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  height: 1.4,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
             Text(
               '${(progressValue * 100).round()}%',
               style: const TextStyle(
-                color: AppColors.accent,
-                fontSize: 13,
+                color: Color(0xFFB9E58B),
+                fontSize: 17,
                 fontWeight: FontWeight.w900,
               ),
             ),
@@ -246,9 +349,9 @@ class _PuzzleHomeScreenState extends State<PuzzleHomeScreen> {
         ClipRRect(
           borderRadius: BorderRadius.circular(99),
           child: LinearProgressIndicator(
-            value: progressValue,
+            value: progressValue.clamp(0.0, 1.0).toDouble(),
             minHeight: 6,
-            backgroundColor: AppColors.surfaceRaised,
+            backgroundColor: Colors.black.withValues(alpha: 0.22),
             valueColor: const AlwaysStoppedAnimation(AppColors.accent),
           ),
         ),
@@ -256,210 +359,341 @@ class _PuzzleHomeScreenState extends State<PuzzleHomeScreen> {
     ),
   );
 
-  Widget _stat(IconData icon, String value, String label) => Row(
+  Widget _stats(PuzzleProgress progress, int completedCount) => Row(
     children: [
-      Icon(icon, size: 15, color: AppColors.warning),
-      const SizedBox(width: 5),
-      Text(
-        value,
-        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
+      Expanded(
+        child: _statTile(
+          Icons.check_circle_outline_rounded,
+          '${progress.totalPuzzlesSolved}',
+          'SOLVED',
+          AppColors.accent,
+        ),
       ),
-      const SizedBox(width: 4),
-      Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+      const SizedBox(width: 9),
+      Expanded(
+        child: _statTile(
+          Icons.flag_outlined,
+          '$completedCount/60',
+          'LEVELS',
+          AppColors.blue,
+        ),
+      ),
+      const SizedBox(width: 9),
+      Expanded(
+        child: _statTile(
+          Icons.star_rounded,
+          '${progress.totalStars}',
+          'STARS',
+          AppColors.warning,
+        ),
+      ),
     ],
   );
 
-  Widget _continueButton(PuzzleCatalog catalog, PuzzleProgress progress) =>
-      SizedBox(
-        width: double.infinity,
-        child: FilledButton.icon(
-          onPressed: () => _continue(catalog, progress),
-          icon: const Icon(Icons.play_arrow_rounded),
-          label: Text('Continue · Stage ${progress.unlockedStageId}'),
+  Widget _statTile(IconData icon, String value, String label, Color color) =>
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: AppColors.border),
         ),
-      );
-
-  Widget _chapterHeader(String title, int firstStageId) => Padding(
-    padding: const EdgeInsets.only(left: 4, bottom: 4),
-    child: Row(
-      children: [
-        Container(
-          width: 4,
-          height: 30,
-          decoration: BoxDecoration(
-            color: AppColors.accent,
-            borderRadius: BorderRadius.circular(99),
-          ),
-        ),
-        const SizedBox(width: 11),
-        Column(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+            Icon(icon, color: color, size: 17),
+            const SizedBox(height: 8),
             Text(
-              'Stages $firstStageId–${firstStageId + 4}',
-              style: const TextStyle(color: AppColors.muted, fontSize: 11),
+              value,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: const TextStyle(
+                color: AppColors.muted,
+                fontSize: 8,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1,
+              ),
             ),
           ],
         ),
-      ],
-    ),
-  );
+      );
 
-  Widget _chapterPath(
+  Widget _continueCard(
     PuzzleCatalog catalog,
     PuzzleProgress progress,
-    List<PuzzleStage> stages,
-  ) => Stack(
-    children: [
-      Positioned(
-        top: 28,
-        bottom: 28,
-        left: 0,
-        right: 0,
-        child: Center(child: Container(width: 2, color: AppColors.border)),
-      ),
-      Column(
-        children: [
-          for (var index = 0; index < stages.length; index++)
-            _stageNode(catalog, progress, stages[index], index.isEven),
-        ],
-      ),
-    ],
-  );
-
-  Widget _stageNode(
-    PuzzleCatalog catalog,
-    PuzzleProgress progress,
-    PuzzleStage stage,
-    bool alignLeft,
+    int stageId,
+    bool allCompleted,
   ) {
-    final isLocked = stage.id > progress.unlockedStageId;
-    final isCompleted = progress.completedStageIds.contains(stage.id);
-    final isCurrent = stage.id == progress.unlockedStageId;
-    final color =
-        isCurrent
-            ? AppColors.accent
-            : isCompleted
-            ? AppColors.warning
-            : AppColors.surfaceRaised;
-    final stars = progress.stageStarsById[stage.id] ?? 0;
-    final node = Semantics(
-      button: true,
-      label:
-          isLocked
-              ? 'Stage ${stage.id}, locked'
-              : 'Stage ${stage.id}, ${stage.title}',
+    final stage = PuzzleStage.byId(stageId)!;
+    return Material(
+      color: AppColors.accent,
+      borderRadius: BorderRadius.circular(17),
       child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: () => _previewStage(catalog, progress, stage),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          width: 60,
-          height: 60,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: color,
-            border: Border.all(
-              color: isCurrent ? Colors.white.withValues(alpha: 0.65) : color,
-              width: isCurrent ? 2 : 1,
-            ),
-            boxShadow:
-                isCurrent
-                    ? [
-                      BoxShadow(
-                        color: AppColors.accent.withValues(alpha: 0.24),
-                        blurRadius: 18,
-                        spreadRadius: 2,
-                      ),
-                    ]
-                    : null,
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+        borderRadius: BorderRadius.circular(17),
+        onTap: () => _continue(catalog, progress),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          child: Row(
             children: [
-              Icon(
-                isLocked
-                    ? Icons.lock_rounded
-                    : isCompleted
-                    ? Icons.check_rounded
-                    : Icons.extension_rounded,
-                size: 20,
-                color: isCurrent ? AppColors.background : AppColors.text,
-              ),
-              Text(
-                '$stars ★',
-                style: TextStyle(
-                  color: isCurrent ? AppColors.background : AppColors.warning,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w900,
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: AppColors.background.withValues(alpha: 0.13),
+                  borderRadius: BorderRadius.circular(13),
                 ),
+                child: const Icon(
+                  Icons.play_arrow_rounded,
+                  color: AppColors.background,
+                  size: 28,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      allCompleted ? 'REPLAY FINAL LEVEL' : 'PICK UP WHERE YOU LEFT OFF',
+                      style: const TextStyle(
+                        color: Color(0xFF25331E),
+                        fontSize: 9,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.1,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Level $stageId · ${stage.title}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.background,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.arrow_forward_rounded,
+                color: AppColors.background,
+                size: 22,
               ),
             ],
           ),
         ),
       ),
     );
-    final title = Column(
-      crossAxisAlignment:
-          alignLeft ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.center,
+  }
+
+  Widget _surpriseButton(PuzzleCatalog catalog, PuzzleProgress progress) =>
+      SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: () => _surpriseMe(catalog, progress),
+          icon: const Icon(Icons.shuffle_rounded, size: 17),
+          label: const Text('Surprise me · Random level'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.text,
+            side: const BorderSide(color: AppColors.border),
+            padding: const EdgeInsets.symmetric(vertical: 12),
+          ),
+        ),
+      );
+
+  Widget _sectionHeading(String title, String subtitle) => Row(
+    crossAxisAlignment: CrossAxisAlignment.end,
+    children: [
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            Text(subtitle, style: const TextStyle(color: AppColors.muted, fontSize: 10)),
+          ],
+        ),
+      ),
+      const Icon(Icons.grid_view_rounded, color: AppColors.muted, size: 19),
+    ],
+  );
+
+  Widget _chapterHeading(String title, List<PuzzleStage> stages) => Padding(
+    padding: const EdgeInsets.only(left: 2),
+    child: Row(
       children: [
+        Container(
+          width: 4,
+          height: 29,
+          decoration: BoxDecoration(
+            color: AppColors.accent,
+            borderRadius: BorderRadius.circular(99),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+              Text(
+                'Levels ${stages.first.id}–${stages.last.id}',
+                style: const TextStyle(color: AppColors.muted, fontSize: 9),
+              ),
+            ],
+          ),
+        ),
         Text(
-          'STAGE ${stage.id.toString().padLeft(2, '0')}',
+          '${stages.length} LEVELS',
           style: const TextStyle(
             color: AppColors.muted,
-            fontSize: 9,
+            fontSize: 8,
             fontWeight: FontWeight.w900,
             letterSpacing: 1,
           ),
         ),
-        const SizedBox(height: 2),
-        Text(
-          stage.title,
-          textAlign: alignLeft ? TextAlign.right : TextAlign.left,
-          style: TextStyle(
-            fontWeight: isCurrent ? FontWeight.w900 : FontWeight.w700,
-            fontSize: 12,
-            color: isLocked ? AppColors.muted : AppColors.text,
+      ],
+    ),
+  );
+
+  Widget _stageGrid(
+    PuzzleCatalog catalog,
+    PuzzleProgress progress,
+    List<PuzzleStage> stages,
+  ) => LayoutBuilder(
+    builder: (context, constraints) {
+      final width = (constraints.maxWidth - 10) / 2;
+      return Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          for (final stage in stages)
+            _stageTile(
+              catalog,
+              progress,
+              stage,
+              width,
+              isCurrent: stage.id == progress.unlockedStageId,
+              isCompleted: progress.completedStageIds.contains(stage.id),
+            ),
+        ],
+      );
+    },
+  );
+
+  Widget _stageTile(
+    PuzzleCatalog catalog,
+    PuzzleProgress progress,
+    PuzzleStage stage,
+    double width, {
+    required bool isCurrent,
+    required bool isCompleted,
+  }) => SizedBox(
+    width: width,
+    child: Material(
+      color: isCurrent
+          ? const Color(0xFF35442E)
+          : AppColors.surface,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => _openStage(catalog, progress, stage),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 82),
+          padding: const EdgeInsets.all(11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isCurrent
+                  ? AppColors.accent
+                  : isCompleted
+                      ? AppColors.accent.withValues(alpha: 0.36)
+                      : AppColors.border,
+              width: isCurrent ? 1.4 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: isCompleted
+                      ? AppColors.accent.withValues(alpha: 0.16)
+                      : AppColors.surfaceRaised,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: isCompleted
+                    ? const Icon(Icons.check_rounded, color: AppColors.accent, size: 20)
+                    : Text(
+                        '${stage.id.toString().padLeft(2, '0')}',
+                        style: TextStyle(
+                          color: isCurrent ? AppColors.accent : AppColors.text,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      stage.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, height: 1.2),
+                    ),
+                    const SizedBox(height: 5),
+                    Row(
+                      children: [
+                        Icon(
+                          isCompleted ? Icons.star_rounded : Icons.extension_rounded,
+                          color: isCompleted ? AppColors.warning : AppColors.muted,
+                          size: 11,
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          isCompleted
+                              ? '${progress.stageStarsById[stage.id] ?? 0}/3 stars'
+                              : isCurrent
+                                  ? 'UP NEXT'
+                                  : 'OPEN',
+                          style: TextStyle(
+                            color: isCurrent ? AppColors.accent : AppColors.muted,
+                            fontSize: 8,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: AppColors.muted, size: 17),
+            ],
           ),
         ),
-      ],
-    );
-
-    return SizedBox(
-      height: 82,
-      child: Row(
-        children: [
-          Expanded(
-            child: Align(
-              alignment:
-                  alignLeft ? Alignment.centerRight : Alignment.centerLeft,
-              child: alignLeft ? title : const SizedBox.shrink(),
-            ),
-          ),
-          const SizedBox(width: 14),
-          node,
-          const SizedBox(width: 14),
-          Expanded(
-            child: Align(
-              alignment:
-                  alignLeft ? Alignment.centerRight : Alignment.centerLeft,
-              child: alignLeft ? const SizedBox.shrink() : title,
-            ),
-          ),
-        ],
       ),
-    );
-  }
+    ),
+  );
 
   Widget _attribution() => const Padding(
     padding: EdgeInsets.symmetric(horizontal: 8),
     child: Text(
-      'Puzzle data: Lichess Puzzle Database (Public Domain / CC0-1.0). '
-      'ChessMemo is not affiliated with or endorsed by Lichess.',
+      'Puzzle positions and solutions: Lichess Puzzle Database · CC0 1.0. '
+      'ChessMemo is an independent project and is not affiliated with Chess.com or Lichess.',
       textAlign: TextAlign.center,
-      style: TextStyle(color: AppColors.muted, fontSize: 10, height: 1.45),
+      style: TextStyle(color: AppColors.muted, fontSize: 9, height: 1.5),
     ),
   );
 
@@ -469,11 +703,7 @@ class _PuzzleHomeScreenState extends State<PuzzleHomeScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
-            Icons.error_outline_rounded,
-            color: AppColors.danger,
-            size: 36,
-          ),
+          const Icon(Icons.error_outline_rounded, color: AppColors.danger, size: 36),
           const SizedBox(height: 12),
           const Text(
             'Puzzle training could not be loaded.',
@@ -512,105 +742,114 @@ class _StagePreviewSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(22, 16, 22, 24),
+    padding: const EdgeInsets.fromLTRB(20, 10, 20, 22),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Text(
-              'STAGE ${stage.id.toString().padLeft(2, '0')}',
-              style: const TextStyle(
-                color: AppColors.accent,
-                fontSize: 11,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1.3,
-              ),
+        Center(
+          child: Container(
+            width: 38,
+            height: 4,
+            decoration: BoxDecoration(
+              color: AppColors.border,
+              borderRadius: BorderRadius.circular(20),
             ),
-            const Spacer(),
-            Text(
-              bestStars == 0 ? 'Not completed' : 'Best  $bestStars / 3 ★',
-              style: const TextStyle(color: AppColors.warning, fontSize: 11),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Text(
-          stage.title,
-          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          stage.skill,
-          style: const TextStyle(color: AppColors.text, fontSize: 14),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          stage.description,
-          style: const TextStyle(
-            color: AppColors.muted,
-            height: 1.4,
-            fontSize: 12,
           ),
         ),
-        const SizedBox(height: 14),
-        Wrap(
-          spacing: 7,
-          runSpacing: 7,
+        const SizedBox(height: 20),
+        Row(
           children: [
-            _InfoChip(label: '${stage.normalPuzzleCount} puzzles + 1 boss'),
-            _InfoChip(
-              label: 'Puzzle difficulty ${stage.ratingMin}–${stage.ratingMax}',
+            Container(
+              width: 46,
+              height: 46,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppColors.accent.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                '${stage.id.toString().padLeft(2, '0')}',
+                style: const TextStyle(color: AppColors.accent, fontSize: 17, fontWeight: FontWeight.w900),
+              ),
             ),
-            if (stage.id != 20) _InfoChip(label: stage.themeIds.join(' · ')),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(stage.chapter.toUpperCase(), style: const TextStyle(color: AppColors.muted, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                  const SizedBox(height: 3),
+                  Text(stage.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                ],
+              ),
+            ),
+            if (isCompleted)
+              const Icon(Icons.verified_rounded, color: AppColors.accent, size: 25),
           ],
         ),
         const SizedBox(height: 14),
+        Text(stage.description, style: const TextStyle(color: AppColors.muted, fontSize: 12, height: 1.45)),
+        const SizedBox(height: 12),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(14)),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.lightbulb_outline_rounded, color: AppColors.warning, size: 18),
+              const SizedBox(width: 9),
+              Expanded(child: Text(stage.lesson, style: const TextStyle(fontSize: 11, height: 1.4))),
+            ],
+          ),
+        ),
+        const SizedBox(height: 13),
         Row(
           children: [
-            Image.asset(coach.asset, width: 42, height: 42),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                PuzzleCoachCommentary.stageIntro(coach, stage),
-                style: const TextStyle(fontSize: 12, height: 1.4),
+            _miniStat(Icons.extension_rounded, '${stage.normalPuzzleCount + 1} puzzles'),
+            const SizedBox(width: 14),
+            _miniStat(Icons.trending_up_rounded, '${stage.ratingMin}–${stage.ratingMax}'),
+            const Spacer(),
+            Row(
+              children: List.generate(
+                3,
+                (index) => Icon(
+                  index < bestStars ? Icons.star_rounded : Icons.star_border_rounded,
+                  color: AppColors.warning,
+                  size: 18,
+                ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 17),
         SizedBox(
           width: double.infinity,
           child: FilledButton.icon(
             onPressed: () => Navigator.of(context).pop(true),
-            icon: Icon(
-              isCompleted ? Icons.replay_rounded : Icons.play_arrow_rounded,
-            ),
-            label: Text(isCompleted ? 'Replay Stage' : 'Start Stage'),
+            icon: const Icon(Icons.play_arrow_rounded),
+            label: Text(isCompleted ? 'Replay level' : 'Start level'),
+          ),
+        ),
+        const SizedBox(height: 7),
+        Center(
+          child: Text(
+            PuzzleCoachCommentary.stageIntro(coach, stage),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppColors.muted, fontSize: 10, height: 1.4),
           ),
         ),
       ],
     ),
   );
-}
 
-class _InfoChip extends StatelessWidget {
-  const _InfoChip({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-    decoration: BoxDecoration(
-      color: AppColors.surfaceRaised,
-      borderRadius: BorderRadius.circular(99),
-      border: Border.all(color: AppColors.border),
-    ),
-    child: Text(
-      label,
-      style: const TextStyle(color: AppColors.muted, fontSize: 10),
-    ),
+  Widget _miniStat(IconData icon, String label) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, color: AppColors.muted, size: 14),
+      const SizedBox(width: 5),
+      Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 10, fontWeight: FontWeight.w700)),
+    ],
   );
 }

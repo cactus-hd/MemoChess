@@ -7,7 +7,7 @@ class PuzzleCoachCommentary {
 
   static String stageIntro(Coach coach, PuzzleStage stage) {
     final focus =
-        stage.id == 20
+        stage.themeIds.isEmpty
             ? 'No theme labels this time: read the position and calculate.'
             : 'Today we are training ${stage.skill.toLowerCase()}.';
     return switch (coach.id) {
@@ -36,7 +36,7 @@ class PuzzleCoachCommentary {
   }
 
   static String incorrectMove(Coach coach, PuzzleRecord puzzle) {
-    final mixed = puzzle.stageId == 20;
+    final mixed = puzzle.stageId >= 58;
     return switch (coach.id) {
       'gotham' =>
         mixed
