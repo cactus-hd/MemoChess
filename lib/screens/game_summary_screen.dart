@@ -6,10 +6,12 @@ import '../services/coach_commentary.dart';
 import '../widgets/game_review_graph.dart';
 import '../widgets/review_primary_button.dart';
 
-const _reviewBackground = Color(0xFF282725);
-const _reviewPanel = Color(0xFF343331);
-const _reviewMuted = Color(0xFFAAA8A2);
-const _reviewGreen = Color(0xFF86C34A);
+const _summaryCanvas = Color(0xFF282725);
+const _summaryPanel = Color(0xFF343331);
+const _summaryPanelRaised = Color(0xFF3D3B38);
+const _summaryMuted = Color(0xFFAAA8A2);
+const _summaryGreen = Color(0xFF81B64C);
+const _summaryInk = Color(0xFF282725);
 
 class GameSummaryScreen extends StatefulWidget {
   const GameSummaryScreen({
@@ -24,8 +26,7 @@ class GameSummaryScreen extends StatefulWidget {
   final Coach coach;
   final int initialPly;
 
-  /// When supplied, the summary acts as the first state of ReviewScreen and
-  /// switches to move review without pushing or popping a route.
+  /// The parent can switch to move-by-move review without pushing another route.
   final ValueChanged<int>? onStartReview;
 
   @override
@@ -33,11 +34,13 @@ class GameSummaryScreen extends StatefulWidget {
 }
 
 class _GameSummaryScreenState extends State<GameSummaryScreen> {
-  late int _selectedPly = widget.initialPly;
+  late int _selectedPly = widget.initialPly
+      .clamp(0, widget.report.moveAnalyses.length)
+      .toInt();
   bool _showCoachAvatar = true;
   bool _showGraphMarkers = true;
 
-  static const _ratingOrder = [
+  static const _ratingOrder = <MoveQuality>[
     MoveQuality.brilliant,
     MoveQuality.great,
     MoveQuality.best,
@@ -49,6 +52,14 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
     MoveQuality.miss,
     MoveQuality.blunder,
   ];
+
+  MoveAnalysis? get _selectedMove {
+    if (_selectedPly <= 0 ||
+        _selectedPly > widget.report.moveAnalyses.length) {
+      return null;
+    }
+    return widget.report.moveAnalyses[_selectedPly - 1];
+  }
 
   void _startReview() {
     final callback = widget.onStartReview;
@@ -70,8 +81,8 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
         .trim()
         .split(RegExp(r'\s+'))
         .where((part) => part.isNotEmpty);
-    final initials = parts.take(2).map((part) => part[0]).join().toUpperCase();
-    return initials.isEmpty ? '?' : initials;
+    final result = parts.take(2).map((part) => part[0]).join().toUpperCase();
+    return result.isEmpty ? '?' : result;
   }
 
   bool _isKeyMove(MoveQuality quality) => const {
@@ -92,17 +103,17 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
-      backgroundColor: _reviewPanel,
+      backgroundColor: _summaryPanel,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (sheetContext) => SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.58,
+        height: MediaQuery.sizeOf(context).height * 0.62,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+              padding: const EdgeInsets.fromLTRB(20, 18, 16, 12),
               child: Row(
                 children: [
                   const Text(
@@ -122,11 +133,11 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
                   ? const Center(
                       child: Text(
                         'No critical moments were found in this game.',
-                        style: TextStyle(color: _reviewMuted),
+                        style: TextStyle(color: _summaryMuted),
                       ),
                     )
                   : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
                       itemCount: moments.length,
                       separatorBuilder: (_, _) => const Divider(
                         height: 1,
@@ -141,15 +152,7 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
                             horizontal: 4,
                             vertical: 3,
                           ),
-                          leading: Image.asset(
-                            analysis.quality.assetPath,
-                            width: 29,
-                            height: 29,
-                            errorBuilder: (_, _, _) => const Icon(
-                              Icons.circle,
-                              color: _reviewGreen,
-                            ),
-                          ),
+                          leading: _qualityIcon(analysis.quality, size: 30),
                           title: Text(
                             '${analysis.move.moveNumber}${analysis.move.isWhite ? '.' : '...'} ${analysis.move.san}',
                             textDirection: TextDirection.ltr,
@@ -158,13 +161,13 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
                           subtitle: Text(
                             '${analysis.quality.englishLabel} · ${analysis.move.isWhite ? widget.report.game.white : widget.report.game.black}',
                             style: const TextStyle(
-                              color: _reviewMuted,
+                              color: _summaryMuted,
                               fontSize: 11,
                             ),
                           ),
                           trailing: const Icon(
                             Icons.chevron_right_rounded,
-                            color: _reviewMuted,
+                            color: _summaryMuted,
                           ),
                           onTap: () {
                             setState(() => _selectedPly = ply);
@@ -184,7 +187,7 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
     showModalBottomSheet<void>(
       context: context,
       useSafeArea: true,
-      backgroundColor: _reviewPanel,
+      backgroundColor: _summaryPanel,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -203,11 +206,11 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 value: _showCoachAvatar,
-                activeThumbColor: _reviewGreen,
+                activeThumbColor: _summaryGreen,
                 title: const Text('Show coach avatar'),
                 subtitle: const Text(
                   'Keep the coach beside the review note.',
-                  style: TextStyle(color: _reviewMuted, fontSize: 11),
+                  style: TextStyle(color: _summaryMuted, fontSize: 11),
                 ),
                 onChanged: (value) {
                   setState(() => _showCoachAvatar = value);
@@ -217,11 +220,11 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 value: _showGraphMarkers,
-                activeThumbColor: _reviewGreen,
+                activeThumbColor: _summaryGreen,
                 title: const Text('Show move markers on graph'),
                 subtitle: const Text(
-                  'Color-code the moves by their classification.',
-                  style: TextStyle(color: _reviewMuted, fontSize: 11),
+                  'Color-code each move by its classification.',
+                  style: TextStyle(color: _summaryMuted, fontSize: 11),
                 ),
                 onChanged: (value) {
                   setState(() => _showGraphMarkers = value);
@@ -238,18 +241,17 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
   @override
   Widget build(BuildContext context) {
     final report = widget.report;
-    final game = report.game;
     final values = report.evaluations
         .map((evaluation) => evaluation.whiteCentipawns)
         .toList(growable: false);
-    final selectedMove = _selectedPly == 0
-        ? null
-        : report.moveAnalyses[_selectedPly - 1];
+    final graphIndex = values.isEmpty
+        ? 0
+        : _selectedPly.clamp(0, values.length - 1).toInt();
 
     return Scaffold(
-      backgroundColor: _reviewBackground,
+      backgroundColor: _summaryCanvas,
       appBar: AppBar(
-        backgroundColor: _reviewBackground,
+        backgroundColor: _summaryCanvas,
         foregroundColor: Colors.white,
         elevation: 0,
         centerTitle: true,
@@ -266,7 +268,7 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
           IconButton(
             tooltip: 'Key moments',
             onPressed: _openKeyMoments,
-            icon: const Icon(Icons.zoom_in_rounded, size: 25),
+            icon: const Icon(Icons.manage_search_rounded, size: 25),
           ),
           IconButton(
             tooltip: 'Settings',
@@ -280,40 +282,28 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
         top: false,
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
+            constraints: const BoxConstraints(maxWidth: 720),
             child: CustomScrollView(
               physics: const BouncingScrollPhysics(),
               slivers: [
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 22),
                   sliver: SliverList.list(
                     children: [
-                      _coachSummary(selectedMove),
-                      const SizedBox(height: 14),
-                      Container(
-                        height: 108,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF484644),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: GameReviewGraph(
-                          values: values,
-                          moves: report.moveAnalyses,
-                          selectedIndex: _selectedPly,
-                          showMarkers: _showGraphMarkers,
-                          onSelect: (ply) => setState(() => _selectedPly = ply),
-                        ),
-                      ),
-                      const SizedBox(height: 25),
-                      _playersSection(),
-                      const SizedBox(height: 20),
-                      const Divider(color: Color(0xFF4B4946), height: 1),
-                      const SizedBox(height: 16),
-                      _ratingBreakdown(),
+                      _coachSummary(_selectedMove),
                       const SizedBox(height: 18),
-                      _gameDetails(),
+                      _graphPanel(values, graphIndex),
+                      const SizedBox(height: 23),
+                      _playersSection(),
+                      const SizedBox(height: 18),
+                      const Divider(color: Color(0xFF4B4946), height: 1),
+                      const SizedBox(height: 14),
+                      _ratingHeader(),
                       const SizedBox(height: 4),
+                      _ratingBreakdown(),
+                      const SizedBox(height: 17),
+                      _gameDetails(),
+                      const SizedBox(height: 8),
                     ],
                   ),
                 ),
@@ -326,7 +316,7 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
         top: false,
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 728),
+            constraints: const BoxConstraints(maxWidth: 720),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
               child: ReviewPrimaryButton(
@@ -334,6 +324,7 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
                 onPressed: _startReview,
                 height: 62,
                 fontSize: 21,
+                trailingIcon: Icons.arrow_forward_rounded,
               ),
             ),
           ),
@@ -349,28 +340,41 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
         : commentary.feedback(widget.coach, selectedMove);
 
     return SizedBox(
-      height: 112,
+      height: 116,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           if (_showCoachAvatar)
             SizedBox(
-              width: 82,
-              height: 110,
+              width: 86,
+              height: 114,
               child: Image.asset(
                 widget.coach.asset,
                 fit: BoxFit.contain,
                 filterQuality: FilterQuality.medium,
+                errorBuilder: (_, _, _) => Container(
+                  margin: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: widget.coach.color.withValues(alpha: 0.16),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.school_rounded,
+                    color: widget.coach.color,
+                    size: 34,
+                  ),
+                ),
               ),
             ),
+          if (_showCoachAvatar) const SizedBox(width: 8),
           Expanded(
             child: Stack(
               clipBehavior: Clip.none,
               children: [
                 Container(
                   width: double.infinity,
-                  constraints: const BoxConstraints(minHeight: 88),
-                  padding: const EdgeInsets.fromLTRB(17, 15, 15, 14),
+                  constraints: const BoxConstraints(minHeight: 92),
+                  padding: const EdgeInsets.fromLTRB(16, 13, 13, 13),
                   decoration: BoxDecoration(
                     color: const Color(0xFFF4F3EE),
                     borderRadius: BorderRadius.circular(17),
@@ -382,13 +386,8 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
                       Row(
                         children: [
                           if (selectedMove != null) ...[
-                            Image.asset(
-                              selectedMove.quality.assetPath,
-                              width: 23,
-                              height: 23,
-                              errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                            ),
-                            const SizedBox(width: 8),
+                            _qualityIcon(selectedMove.quality, size: 22),
+                            const SizedBox(width: 7),
                           ],
                           Expanded(
                             child: Text(
@@ -398,16 +397,17 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                color: Color(0xFF272624),
+                                color: _summaryInk,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w900,
                               ),
                             ),
                           ),
-                          if (selectedMove != null)
+                          if (selectedMove != null) ...[
+                            const SizedBox(width: 6),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
+                                horizontal: 8,
                                 vertical: 5,
                               ),
                               decoration: BoxDecoration(
@@ -418,12 +418,13 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
                                 _scoreForMover(selectedMove.evaluationForMover),
                                 textDirection: TextDirection.ltr,
                                 style: const TextStyle(
-                                  color: Color(0xFF272624),
+                                  color: _summaryInk,
                                   fontSize: 11,
                                   fontWeight: FontWeight.w900,
                                 ),
                               ),
                             ),
+                          ],
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -434,7 +435,7 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
                         style: const TextStyle(
                           color: Color(0xFF33312F),
                           fontSize: 12,
-                          height: 1.35,
+                          height: 1.34,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -444,7 +445,7 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
                 if (_showCoachAvatar)
                   Positioned(
                     left: -8,
-                    top: 28,
+                    top: 31,
                     child: CustomPaint(
                       size: const Size(12, 23),
                       painter: const _SpeechTailPainter(),
@@ -474,6 +475,33 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
   String _scoreForMover(int centipawns) {
     final pawns = centipawns / 100;
     return '${pawns >= 0 ? '+' : ''}${pawns.toStringAsFixed(2)}';
+  }
+
+  Widget _graphPanel(List<int> values, int selectedIndex) {
+    return Container(
+      height: 118,
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: const Color(0xFF484644),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: values.isEmpty
+          ? const Center(
+              child: Text(
+                'Evaluation graph unavailable',
+                style: TextStyle(color: _summaryMuted, fontSize: 11),
+              ),
+            )
+          : GameReviewGraph(
+              values: values,
+              moves: widget.report.moveAnalyses,
+              selectedIndex: selectedIndex,
+              showMarkers: _showGraphMarkers,
+              onSelect: (ply) => setState(() => _selectedPly = ply
+                  .clamp(0, widget.report.moveAnalyses.length)
+                  .toInt()),
+            ),
+    );
   }
 
   Widget _playersSection() {
@@ -519,12 +547,14 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
   }
 
   Widget _playerColumn(String name, {required bool isWhite}) {
-    final tone = isWhite ? const Color(0xFFE8E7DF) : const Color(0xFF555451);
+    final tileColor = isWhite
+        ? const Color(0xFFE8E7DF)
+        : const Color(0xFF555451);
     final foreground = isWhite ? const Color(0xFF2B2A28) : Colors.white;
     return Column(
       children: [
         SizedBox(
-          height: 19,
+          height: 20,
           child: Text(
             name,
             maxLines: 1,
@@ -540,7 +570,7 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
           height: 76,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: tone,
+            color: tileColor,
             borderRadius: BorderRadius.circular(13),
             border: Border.all(
               color: isWhite ? Colors.white : const Color(0xFF171615),
@@ -552,9 +582,9 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
             textDirection: TextDirection.ltr,
             style: TextStyle(
               color: foreground,
-              fontSize: 24,
+              fontSize: 23,
               fontWeight: FontWeight.w900,
-              letterSpacing: 1,
+              letterSpacing: 0.8,
             ),
           ),
         ),
@@ -581,8 +611,35 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
           color: foreground,
           fontSize: 27,
           fontWeight: FontWeight.w900,
+          letterSpacing: -0.4,
         ),
       ),
+    );
+  }
+
+  Widget _ratingHeader() {
+    return Row(
+      children: [
+        const Expanded(
+          child: Text(
+            'Move ratings',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 14,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ),
+        Text(
+          '${widget.report.moveAnalyses.length} moves',
+          textDirection: TextDirection.ltr,
+          style: const TextStyle(
+            color: _summaryMuted,
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
     );
   }
 
@@ -598,8 +655,8 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
     final whiteCount = _countFor(true, quality);
     final blackCount = _countFor(false, quality);
     final color = _qualityColor(quality);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+    return SizedBox(
+      height: 47,
       child: Row(
         children: [
           Expanded(
@@ -617,40 +674,45 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
             child: Text(
               '$whiteCount',
               textAlign: TextAlign.center,
+              textDirection: TextDirection.ltr,
               style: TextStyle(
                 color: color,
-                fontSize: 19,
+                fontSize: 20,
                 fontWeight: FontWeight.w900,
               ),
             ),
           ),
           SizedBox(
-            width: 34,
-            height: 34,
-            child: Image.asset(
-              quality.assetPath,
-              fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => Icon(
-                Icons.circle,
-                color: color,
-                size: 20,
-              ),
-            ),
+            width: 38,
+            height: 38,
+            child: Center(child: _qualityIcon(quality, size: 35)),
           ),
           SizedBox(
             width: 44,
             child: Text(
               '$blackCount',
               textAlign: TextAlign.center,
+              textDirection: TextDirection.ltr,
               style: TextStyle(
-                color: color.withValues(alpha: 0.82),
-                fontSize: 19,
+                color: color.withValues(alpha: 0.84),
+                fontSize: 20,
                 fontWeight: FontWeight.w900,
               ),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _qualityIcon(MoveQuality quality, {double size = 32}) {
+    final color = _qualityColor(quality);
+    return Image.asset(
+      quality.assetPath,
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      errorBuilder: (_, _, _) => Icon(Icons.circle, color: color, size: size * 0.62),
     );
   }
 
@@ -672,12 +734,12 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
       decoration: BoxDecoration(
-        color: _reviewPanel,
+        color: _summaryPanel,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: [
-          const Icon(Icons.flag_outlined, color: _reviewGreen, size: 17),
+          const Icon(Icons.flag_outlined, color: _summaryGreen, size: 17),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -685,7 +747,7 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                color: _reviewMuted,
+                color: _summaryMuted,
                 fontSize: 10,
                 height: 1.35,
               ),

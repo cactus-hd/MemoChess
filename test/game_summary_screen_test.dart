@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('summary shows player accuracy and returns selected move', (
+  testWidgets('game summary shows accuracy, move ratings and starts review', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(393, 852);
@@ -68,52 +68,31 @@ void main() {
       analysisTime: Duration.zero,
     );
 
-    int? returnedPly;
+    int? startedAtPly;
     await tester.pumpWidget(
       MaterialApp(
-        home: Builder(
-          builder:
-              (context) => Scaffold(
-                body: Center(
-                  child: FilledButton(
-                    onPressed: () async {
-                      returnedPly = await Navigator.of(context).push<int>(
-                        MaterialPageRoute<int>(
-                          builder:
-                              (_) => GameSummaryScreen(
-                                report: report,
-                                coach: Coach.all.first,
-                                initialPly: 1,
-                              ),
-                        ),
-                      );
-                    },
-                    child: const Text('Open summary'),
-                  ),
-                ),
-              ),
+        home: GameSummaryScreen(
+          report: report,
+          coach: Coach.all.first,
+          initialPly: 0,
+          onStartReview: (ply) => startedAtPly = ply,
         ),
       ),
     );
-
-    await tester.tap(find.text('Open summary'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Review summary'), findsOneWidget);
-    expect(find.text('PLAYER PERFORMANCE'), findsOneWidget);
-    expect(find.text('WHITE ACCURACY'), findsOneWidget);
-    expect(find.text('BLACK ACCURACY'), findsOneWidget);
-    expect(find.textContaining('MOVE e4'), findsOneWidget);
+    expect(find.text('Game Review'), findsOneWidget);
+    expect(find.text('Players'), findsOneWidget);
+    expect(find.text('Accuracy'), findsOneWidget);
+    expect(find.text('Move ratings'), findsOneWidget);
+    expect(find.text('White player'), findsOneWidget);
+    expect(find.text('Black player'), findsOneWidget);
+    expect(find.text('Start Review'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -420));
-    await tester.pumpAndSettle();
-    expect(find.text('Move breakdown'), findsOneWidget);
-
     await tester.tap(find.text('Start Review'));
-    await tester.pumpAndSettle();
-
-    expect(returnedPly, 1);
+    await tester.pump();
+    expect(startedAtPly, 0);
     expect(tester.takeException(), isNull);
   });
 }

@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
 
+/// Shared Chess.com-inspired palette. Review, Home, Puzzles and coach screens
+/// use the same warm charcoal surfaces and restrained board-green accent.
 abstract final class AppColors {
-  static const background = Color(0xFF101418);
-  static const surface = Color(0xFF1B2024);
-  static const surfaceRaised = Color(0xFF282F34);
-  static const surfaceSoft = Color(0xFF20272C);
-  static const accent = Color(0xFF9CCB3B);
-  static const accentDeep = Color(0xFF7FA82F);
+  static const background = Color(0xFF282725);
+  static const surface = Color(0xFF343331);
+  static const surfaceRaised = Color(0xFF3D3B38);
+  static const surfaceSoft = Color(0xFF302F2C);
+  static const accent = Color(0xFF81B64C);
+  static const accentDeep = Color(0xFF70A944);
   static const purple = Color(0xFF9D8CFF);
-  static const text = Color(0xFFF2F4F5);
-  static const muted = Color(0xFFA0A8AC);
-  static const border = Color(0xFF343C40);
-  static const danger = Color(0xFFFF737D);
-  static const warning = Color(0xFFFFC766);
-  static const blue = Color(0xFF65B9F6);
+  static const text = Color(0xFFF3F2ED);
+  static const muted = Color(0xFFAAA8A2);
+  static const border = Color(0xFF4A4844);
+  static const danger = Color(0xFFE34E45);
+  static const warning = Color(0xFFF2B65F);
+  static const blue = Color(0xFF79A9D6);
 }
 
 abstract final class AppTheme {

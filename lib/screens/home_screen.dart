@@ -10,6 +10,7 @@ import '../models/chess_game.dart';
 import '../services/game_analyzer.dart';
 import '../services/pgn_parser.dart';
 import '../widgets/chess_board.dart';
+import '../widgets/review_primary_button.dart';
 import 'coach_selection_screen.dart';
 import 'puzzle_home_screen.dart';
 import 'review_screen.dart';
@@ -348,84 +349,77 @@ class _HomeScreenState extends State<HomeScreen>
     ).whenComplete(_startPreview);
   }
 
+  static const _homeCanvas = Color(0xFF282725);
+  static const _homePanel = Color(0xFF343331);
+  static const _homePanelRaised = Color(0xFF3D3B38);
+  static const _homeMuted = Color(0xFFAAA8A2);
+  static const _homeGreen = Color(0xFF81B64C);
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: _homeCanvas,
+      bottomNavigationBar: _homeBottomBar(),
       body: SafeArea(
+        bottom: false,
         child: FadeTransition(
           opacity: _entryCurve,
           child: SlideTransition(
             position: _entrySlide,
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 620),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final compact = constraints.maxHeight < 700;
-                    return Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        20,
-                        compact ? 12 : 18,
-                        20,
-                        compact ? 12 : 18,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: CustomScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+                      sliver: SliverList.list(
                         children: [
                           _topBar(),
-                          SizedBox(height: compact ? 18 : 26),
+                          const SizedBox(height: 25),
                           const Text(
-                            'Make your next move better.',
+                            'Understand every move.',
                             style: TextStyle(
-                              fontSize: 25,
-                              height: 1.1,
+                              fontSize: 27,
+                              height: 1.08,
+                              letterSpacing: -0.7,
                               fontWeight: FontWeight.w900,
+                              color: Colors.white,
                             ),
-                          ),
-                          const SizedBox(height: 7),
-                          const Text(
-                            'Import a PGN and focus on the moments that mattered.',
-                            style: TextStyle(
-                              color: AppColors.muted,
-                              fontSize: 13,
-                              height: 1.4,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          Expanded(child: _boardPreview()),
-                          SizedBox(height: compact ? 10 : 15),
-                          _coachCard(),
-                          const SizedBox(height: 12),
-                          FilledButton.icon(
-                            onPressed: _openImport,
-                            icon: const Icon(Icons.file_upload_outlined),
-                            label: const Text('Review a game'),
                           ),
                           const SizedBox(height: 8),
-                          OutlinedButton.icon(
-                            onPressed: () {
-                              _pgnController.text = _samplePgn;
-                              _analyse();
-                            },
-                            icon: const Icon(
-                              Icons.play_arrow_rounded,
-                              size: 20,
+                          const Text(
+                            'Review your games, find the turning points, and learn what to play next.',
+                            style: TextStyle(
+                              color: _homeMuted,
+                              fontSize: 13,
+                              height: 1.45,
+                              fontWeight: FontWeight.w500,
                             ),
-                            label: const Text('Explore a sample game'),
+                          ),
+                          const SizedBox(height: 19),
+                          _boardPreviewCard(),
+                          const SizedBox(height: 16),
+                          ReviewPrimaryButton(
+                            label: _isOpening ? 'Opening game…' : 'Review a game',
+                            onPressed: _isOpening ? null : _openImport,
+                            height: 58,
+                            fontSize: 18,
+                            trailingIcon: Icons.arrow_forward_rounded,
                           ),
                           const SizedBox(height: 10),
-                          const Text(
-                            'Stockfish analysis runs on your device.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: AppColors.muted,
-                              fontSize: 10,
-                            ),
-                          ),
+                          _sampleGameButton(),
+                          const SizedBox(height: 24),
+                          _coachCard(),
+                          const SizedBox(height: 12),
+                          _trainingCard(),
+                          const SizedBox(height: 18),
+                          _privacyNote(),
                         ],
                       ),
-                    );
-                  },
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -438,68 +432,72 @@ class _HomeScreenState extends State<HomeScreen>
   Widget _topBar() {
     return Row(
       children: [
-        Image.asset('assets/logo.png', width: 38, height: 38),
-        const SizedBox(width: 9),
-        const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'ChessMemo',
-              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-            ),
-            Text(
-              'Chess, reviewed clearly',
-              style: TextStyle(
-                color: AppColors.muted,
-                fontSize: 10,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
+        Container(
+          width: 44,
+          height: 44,
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: _homePanel,
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: const Color(0xFF4A4844)),
+          ),
+          child: Image.asset('assets/logo.png', fit: BoxFit.contain),
         ),
-        const Spacer(),
-        Tooltip(
-          message: 'Puzzle training',
-          child: IconButton(
-            onPressed: _openPuzzles,
-            icon: const Icon(Icons.extension_rounded),
-            color: AppColors.accent,
-            style: IconButton.styleFrom(
-              minimumSize: const Size(40, 40),
-              backgroundColor: AppColors.surface,
-              side: const BorderSide(color: AppColors.border),
-              shape: const CircleBorder(),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              visualDensity: VisualDensity.compact,
-            ),
+        const SizedBox(width: 11),
+        const Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'ChessMemo',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 17,
+                  letterSpacing: -0.3,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              SizedBox(height: 2),
+              Text(
+                'GAME ANALYSIS',
+                style: TextStyle(
+                  color: _homeMuted,
+                  fontSize: 9,
+                  letterSpacing: 1.35,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
           ),
         ),
+        _roundHeaderButton(
+          tooltip: 'Puzzle training',
+          icon: Icons.extension_rounded,
+          onTap: _openPuzzles,
+        ),
+        const SizedBox(width: 9),
         Tooltip(
           message: 'Change coach',
           child: Material(
-            color: AppColors.surface,
+            color: _homePanel,
             shape: const CircleBorder(
-              side: BorderSide(color: AppColors.border),
+              side: BorderSide(color: Color(0xFF4A4844)),
             ),
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: _changeCoach,
               child: Padding(
-                padding: const EdgeInsets.all(4),
+                padding: const EdgeInsets.all(3),
                 child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 260),
-                  transitionBuilder:
-                      (child, animation) => FadeTransition(
-                        opacity: animation,
-                        child: ScaleTransition(scale: animation, child: child),
-                      ),
+                  duration: const Duration(milliseconds: 220),
                   child: CircleAvatar(
                     key: ValueKey(_coach.id),
                     radius: 18,
-                    backgroundColor: _coach.color.withValues(alpha: 0.14),
+                    backgroundColor: _coach.color.withValues(alpha: 0.16),
                     child: Image.asset(
                       _coach.asset,
-                      filterQuality: FilterQuality.none,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.medium,
                     ),
                   ),
                 ),
@@ -511,15 +509,387 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  Widget _roundHeaderButton({
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: _homePanel,
+        shape: const CircleBorder(
+          side: BorderSide(color: Color(0xFF4A4844)),
+        ),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Icon(icon, color: _homeGreen, size: 20),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _boardPreviewCard() {
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: _homePanel,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFF4A4844)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x30000000),
+            blurRadius: 16,
+            offset: Offset(0, 7),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.analytics_outlined, color: _homeGreen, size: 17),
+              const SizedBox(width: 7),
+              const Expanded(
+                child: Text(
+                  'GAME REVIEW',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    letterSpacing: 1.1,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF252522),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.circle, color: _homeGreen, size: 6),
+                    SizedBox(width: 5),
+                    Text(
+                      'SAMPLE GAME',
+                      style: TextStyle(
+                        color: _homeMuted,
+                        fontSize: 8,
+                        letterSpacing: 0.65,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          AspectRatio(
+            aspectRatio: 1,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(9),
+              child: _boardPreview(),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              const Icon(Icons.touch_app_outlined, color: _homeMuted, size: 15),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'A quick look at the board in motion',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: _homeMuted,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Text(
+                '${_previewGame.fullMoveCount} moves',
+                textDirection: TextDirection.ltr,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sampleGameButton() {
+    return OutlinedButton(
+      onPressed: _isOpening
+          ? null
+          : () {
+              _pgnController.text = _samplePgn;
+              _analyse();
+            },
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size.fromHeight(50),
+        foregroundColor: Colors.white,
+        side: const BorderSide(color: Color(0xFF55524D)),
+        backgroundColor: const Color(0xFF302F2C),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      child: const Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.play_circle_outline_rounded, size: 19),
+          SizedBox(width: 8),
+          Text(
+            'Explore a sample game',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _coachCard() {
+    return Material(
+      color: _homePanel,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: _changeCoach,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: _coach.color.withValues(alpha: 0.13),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Image.asset(
+                  _coach.asset,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.medium,
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'YOUR COACH',
+                      style: TextStyle(
+                        color: _homeMuted,
+                        fontSize: 8,
+                        letterSpacing: 1.1,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _coach.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _coach.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: _coach.color,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(Icons.chevron_right_rounded, color: _homeMuted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _trainingCard() {
+    return Material(
+      color: _homePanelRaised,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: _openPuzzles,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: _homeGreen.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.extension_rounded,
+                  color: _homeGreen,
+                  size: 21,
+                ),
+              ),
+              const SizedBox(width: 11),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Puzzle training',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'Practice the ideas you discover in your games.',
+                      maxLines: 2,
+                      style: TextStyle(
+                        color: _homeMuted,
+                        fontSize: 10,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.arrow_forward_rounded, color: _homeMuted, size: 18),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _privacyNote() {
+    return const Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Icons.shield_outlined, color: _homeMuted, size: 14),
+        SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            'Your game is analyzed locally on this device.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: _homeMuted,
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _homeBottomBar() {
+    return SafeArea(
+      top: false,
+      child: Container(
+        height: 68,
+        decoration: const BoxDecoration(
+          color: _homeCanvas,
+          border: Border(top: BorderSide(color: Color(0xFF46443F))),
+        ),
+        child: Row(
+          children: [
+            _bottomItem(
+              icon: Icons.home_rounded,
+              label: 'Home',
+              selected: true,
+              onTap: () {},
+            ),
+            _bottomItem(
+              icon: Icons.analytics_outlined,
+              label: 'Review',
+              onTap: _openImport,
+            ),
+            _bottomItem(
+              icon: Icons.extension_rounded,
+              label: 'Puzzles',
+              onTap: _openPuzzles,
+            ),
+            _bottomItem(
+              icon: Icons.school_outlined,
+              label: 'Coach',
+              onTap: _changeCoach,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _bottomItem({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    bool selected = false,
+  }) {
+    final color = selected ? _homeGreen : _homeMuted;
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox.expand(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: color, size: 21),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 9,
+                  fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _boardPreview() {
     final previewMove =
         _previewPly == 0 ? null : _previewGame.moves[_previewPly - 1];
     return LayoutBuilder(
       builder: (context, constraints) {
-        final side =
-            math
-                .min(math.min(constraints.maxWidth, constraints.maxHeight), 360)
-                .toDouble();
+        final side = math
+            .min(math.min(constraints.maxWidth, constraints.maxHeight), 360)
+            .toDouble();
         return Center(
           child: SizedBox.square(
             dimension: side,
@@ -542,26 +912,25 @@ class _HomeScreenState extends State<HomeScreen>
                     child: IgnorePointer(
                       child: AnimatedSwitcher(
                         duration: const Duration(milliseconds: 220),
-                        transitionBuilder:
-                            (child, animation) => FadeTransition(
-                              opacity: animation,
-                              child: SlideTransition(
-                                position: Tween<Offset>(
-                                  begin: const Offset(0, 0.15),
-                                  end: Offset.zero,
-                                ).animate(animation),
-                                child: child,
-                              ),
-                            ),
+                        transitionBuilder: (child, animation) => FadeTransition(
+                          opacity: animation,
+                          child: SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(0, 0.15),
+                              end: Offset.zero,
+                            ).animate(animation),
+                            child: child,
+                          ),
+                        ),
                         child: DecoratedBox(
                           key: ValueKey(
                             '${previewMove.moveNumber}-${previewMove.uci}',
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.background.withValues(alpha: 0.88),
+                            color: _homeCanvas.withValues(alpha: 0.91),
                             borderRadius: BorderRadius.circular(9),
                             border: Border.all(
-                              color: AppColors.accent.withValues(alpha: 0.55),
+                              color: _homeGreen.withValues(alpha: 0.65),
                             ),
                           ),
                           child: Padding(
@@ -574,13 +943,14 @@ class _HomeScreenState extends State<HomeScreen>
                               children: [
                                 const Icon(
                                   Icons.play_circle_outline_rounded,
-                                  color: AppColors.accent,
+                                  color: _homeGreen,
                                   size: 15,
                                 ),
                                 const SizedBox(width: 5),
                                 Text(
                                   '${previewMove.moveNumber}${previewMove.isWhite ? '.' : '...'} ${previewMove.san}',
                                   style: const TextStyle(
+                                    color: Colors.white,
                                     fontSize: 10,
                                     fontWeight: FontWeight.w900,
                                   ),
@@ -597,59 +967,6 @@ class _HomeScreenState extends State<HomeScreen>
           ),
         );
       },
-    );
-  }
-
-  Widget _coachCard() {
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: _changeCoach,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 18,
-                backgroundColor: _coach.color.withValues(alpha: 0.14),
-                child: Image.asset(
-                  _coach.asset,
-                  filterQuality: FilterQuality.none,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _coach.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      _coach.title,
-                      style: TextStyle(color: _coach.color, fontSize: 10),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(
-                Icons.chevron_right_rounded,
-                size: 20,
-                color: AppColors.muted,
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
