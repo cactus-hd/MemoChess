@@ -17,7 +17,7 @@
 ## What you get
 
 - On-device analysis, move ratings, best-move suggestions, and an interactive review board.
-- Seven distinctive coaches, each with a voice preview.
+- Four distinctive coaches, each with a voice preview.
 - PGN import, multiple board and piece themes, and game-mode recognition.
 - Private by design: no account, cloud upload, or Chess.com connection.
 
