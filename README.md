@@ -1,49 +1,37 @@
-# ChessMemo
+<p align="center">
+  <img src="assets/logo.png" width="72" alt="ChessMemo logo">
+  <br>
+  <strong>ChessMemo</strong>
+  <br>
+  <em>Review smarter. Play stronger.</em>
+</p>
 
-ChessMemo is a Flutter chess companion for reviewing PGN games with on-device
-Stockfish analysis, coach commentary, and puzzle training.
+<p align="center">
+  <img src="docs/chessmemo-showcase.gif" width="100%" alt="Animated ChessMemo game review with a moving piece, engine evaluation, move rating, and coach">
+</p>
 
-## Requirements
+<p align="center">
+  <strong>Your games stay yours.</strong> Analyze chess PGNs locally with Stockfish, explore every move, and learn with a coach that fits your style.
+</p>
 
-- Flutter 3.41 or newer (Dart 3.11 or newer)
-- Android Studio and an Android SDK for Android builds
-- An Android or iOS device for on-device Stockfish analysis
+## What you get
 
-<<<<<<< HEAD
-## Run
-=======
 - On-device analysis, move ratings, best-move suggestions, and an interactive review board.
 - Four distinctive coaches, each with a voice preview.
 - PGN import, multiple board and piece themes, and game-mode recognition.
 - Private by design: no account, cloud upload, or Chess.com connection.
->>>>>>> e060562d5fac2bb8f66ca0e0f80a2c69a894316d
 
-```powershell
+## Run it
+
+Requires Flutter 3.29+ and Dart 3.7+.
+
+```bash
 flutter pub get
-flutter analyze
-flutter test
 flutter run
 ```
 
-To select a connected Android device explicitly:
+Android and iOS are supported; iOS builds require macOS and Xcode. The bundled Stockfish engine does not currently support web or desktop.
 
-<<<<<<< HEAD
-```powershell
-flutter devices
-flutter run -d <device-id>
-```
-
-## Main features
-
-- PGN import and move-by-move game review
-- Stockfish analysis on Android and iOS
-- Game summaries, evaluation graphs, and coach commentary
-- Puzzle stages with local progress storage
-- Local coach audio, board themes, and piece sets
-
-Puzzle data is bundled in `assets/puzzles/starter_pack.json`. User preferences
-and puzzle progress are stored locally on the device.
-=======
 ---
 
 ## Import a game
@@ -132,4 +120,3 @@ Bundled third-party components and their licenses are listed in [THIRD_PARTY_NOT
 <p align="center">
   <em>Review smarter. Play stronger.</em>
 </p>
->>>>>>> e060562d5fac2bb8f66ca0e0f80a2c69a894316d
