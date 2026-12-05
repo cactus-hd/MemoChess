@@ -8,7 +8,6 @@ import '../widgets/review_primary_button.dart';
 
 const _summaryCanvas = Color(0xFF282725);
 const _summaryPanel = Color(0xFF343331);
-const _summaryPanelRaised = Color(0xFF3D3B38);
 const _summaryMuted = Color(0xFFAAA8A2);
 const _summaryGreen = Color(0xFF81B64C);
 const _summaryInk = Color(0xFF282725);
@@ -54,8 +53,7 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
   ];
 
   MoveAnalysis? get _selectedMove {
-    if (_selectedPly <= 0 ||
-        _selectedPly > widget.report.moveAnalyses.length) {
+    if (_selectedPly <= 0 || _selectedPly > widget.report.moveAnalyses.length) {
       return null;
     }
     return widget.report.moveAnalyses[_selectedPly - 1];
@@ -72,7 +70,9 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
 
   int _countFor(bool isWhite, MoveQuality quality) {
     return widget.report.moveAnalyses
-        .where((move) => move.move.isWhite == isWhite && move.quality == quality)
+        .where(
+          (move) => move.move.isWhite == isWhite && move.quality == quality,
+        )
         .length;
   }
 
@@ -95,7 +95,9 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
   }.contains(quality);
 
   Future<void> _openKeyMoments() async {
-    final moments = widget.report.moveAnalyses.asMap().entries
+    final moments = widget.report.moveAnalyses
+        .asMap()
+        .entries
         .where((entry) => _isKeyMove(entry.value.quality))
         .toList(growable: false);
 
@@ -139,10 +141,8 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
                       itemCount: moments.length,
-                      separatorBuilder: (_, _) => const Divider(
-                        height: 1,
-                        color: Color(0xFF4A4845),
-                      ),
+                      separatorBuilder: (_, _) =>
+                          const Divider(height: 1, color: Color(0xFF4A4845)),
                       itemBuilder: (context, index) {
                         final entry = moments[index];
                         final analysis = entry.value;
@@ -278,43 +278,36 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
           const SizedBox(width: 4),
         ],
       ),
-      body: SafeArea(
-        top: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: CustomScrollView(
-              physics: const BouncingScrollPhysics(),
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 22),
-                  sliver: SliverList.list(
-                    children: [
-                      _coachSummary(_selectedMove),
-                      const SizedBox(height: 18),
-                      _graphPanel(values, graphIndex),
-                      const SizedBox(height: 23),
-                      _playersSection(),
-                      const SizedBox(height: 18),
-                      const Divider(color: Color(0xFF4B4946), height: 1),
-                      const SizedBox(height: 14),
-                      _ratingHeader(),
-                      const SizedBox(height: 4),
-                      _ratingBreakdown(),
-                      const SizedBox(height: 17),
-                      _gameDetails(),
-                      const SizedBox(height: 8),
-                    ],
-                  ),
-                ),
+      body: CustomScrollView(
+        physics: const BouncingScrollPhysics(),
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 22),
+            sliver: SliverList.list(
+              children: [
+                _coachSummary(_selectedMove),
+                const SizedBox(height: 18),
+                _graphPanel(values, graphIndex),
+                const SizedBox(height: 23),
+                _playersSection(),
+                const SizedBox(height: 18),
+                const Divider(color: Color(0xFF4B4946), height: 1),
+                const SizedBox(height: 14),
+                _ratingHeader(),
+                const SizedBox(height: 4),
+                _ratingBreakdown(),
+                const SizedBox(height: 17),
+                _gameDetails(),
+                const SizedBox(height: 8),
               ],
             ),
           ),
-        ),
+        ],
       ),
       bottomNavigationBar: SafeArea(
         top: false,
         child: Center(
+          heightFactor: 1,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
             child: Padding(
@@ -334,7 +327,7 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
   }
 
   Widget _coachSummary(MoveAnalysis? selectedMove) {
-    final commentary = const CoachCommentary();
+    const commentary = CoachCommentary();
     final message = selectedMove == null
         ? commentary.summary(widget.coach, widget.report)
         : commentary.feedback(widget.coach, selectedMove);
@@ -443,12 +436,12 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
                   ),
                 ),
                 if (_showCoachAvatar)
-                  Positioned(
+                  const Positioned(
                     left: -8,
                     top: 31,
                     child: CustomPaint(
-                      size: const Size(12, 23),
-                      painter: const _SpeechTailPainter(),
+                      size: Size(12, 23),
+                      painter: _SpeechTailPainter(),
                     ),
                   ),
               ],
@@ -497,9 +490,11 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
               moves: widget.report.moveAnalyses,
               selectedIndex: selectedIndex,
               showMarkers: _showGraphMarkers,
-              onSelect: (ply) => setState(() => _selectedPly = ply
-                  .clamp(0, widget.report.moveAnalyses.length)
-                  .toInt()),
+              onSelect: (ply) => setState(
+                () => _selectedPly = ply
+                    .clamp(0, widget.report.moveAnalyses.length)
+                    .toInt(),
+              ),
             ),
     );
   }
@@ -645,9 +640,7 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
 
   Widget _ratingBreakdown() {
     return Column(
-      children: [
-        for (final quality in _ratingOrder) _ratingRow(quality),
-      ],
+      children: [for (final quality in _ratingOrder) _ratingRow(quality)],
     );
   }
 
@@ -712,7 +705,8 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
       width: size,
       height: size,
       fit: BoxFit.contain,
-      errorBuilder: (_, _, _) => Icon(Icons.circle, color: color, size: size * 0.62),
+      errorBuilder: (_, _, _) =>
+          Icon(Icons.circle, color: color, size: size * 0.62),
     );
   }
 

@@ -57,7 +57,7 @@ class _EvaluationPainter extends CustomPainter {
     final zeroY = size.height / 2;
     canvas.drawLine(Offset(0, zeroY), Offset(size.width, zeroY), gridPaint);
     canvas.drawLine(
-      Offset(0, 8),
+      const Offset(0, 8),
       Offset(size.width, 8),
       gridPaint..color = AppColors.border.withValues(alpha: 0.42),
     );

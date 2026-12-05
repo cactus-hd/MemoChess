@@ -30,6 +30,8 @@ void main() {
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.locale, const Locale('en'));
     expect(find.text('Understand every move.'), findsOneWidget);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -420));
+    await tester.pumpAndSettle();
     expect(find.text('Review a game'), findsOneWidget);
     expect(
       find.image(const AssetImage('assets/pieces/main/wk.png')),

@@ -1,15 +1,8 @@
-import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/widgets.dart';
 
 import 'app.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  String? initialCoachId;
-  try {
-    initialCoachId = await SharedPreferencesAsync().getString('selected_coach');
-  } catch (_) {
-    // First launch can continue with the default coach if local storage fails.
-  }
-  runApp(ChessMemoApp(initialCoachId: initialCoachId));
+  runApp(const ChessMemoApp());
 }

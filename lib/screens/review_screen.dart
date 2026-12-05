@@ -493,7 +493,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
               Text(
                 GameAnalyzer.analysisProfileDescription,
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   color: AppColors.muted,
                   fontSize: 11,
                   height: 1.6,
@@ -623,7 +623,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     MoveAnalysis? selectedMove,
     EngineEvaluation evaluation,
   ) {
-    final commentary = const CoachCommentary();
+    const commentary = CoachCommentary();
     final retrying = _retryActive;
     final headline = retrying
         ? (_retrySolved ? 'Correct move!' : 'Find the best move')
@@ -764,12 +764,12 @@ class _ReviewScreenState extends State<ReviewScreen> {
                     ),
                   ),
                 ),
-                Positioned(
+                const Positioned(
                   left: -8,
                   top: 27,
                   child: CustomPaint(
-                    size: const Size(12, 23),
-                    painter: const _ReviewSpeechTailPainter(),
+                    size: Size(12, 23),
+                    painter: _ReviewSpeechTailPainter(),
                   ),
                 ),
               ],
@@ -1159,7 +1159,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       return;
     }
 
-    Move? proposed = Move.parse('${selected}${square}q');
+    Move? proposed = Move.parse('$selected${square}q');
     if (proposed == null || !position.isLegal(proposed)) {
       proposed = Move.parse('$selected$square');
     }
@@ -1822,14 +1822,14 @@ class _ReviewScreenState extends State<ReviewScreen> {
           ],
         ),
         const SizedBox(height: 12),
-        Row(
+        const Row(
           children: [
-            const Text(
+            Text(
               'Evaluation',
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900),
             ),
-            const Spacer(),
-            const Text(
+            Spacer(),
+            Text(
               'WHITE ADVANTAGE',
               style: TextStyle(
                 color: AppColors.muted,

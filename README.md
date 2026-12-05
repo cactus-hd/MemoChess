@@ -1,43 +1,37 @@
-<p align="center">
-  <img src="assets/logo.png" width="72" alt="ChessMemo logo">
-  <br>
-  <strong>ChessMemo</strong>
-  <br>
-  <em>Review smarter. Play stronger.</em>
-</p>
+# ChessMemo
 
-<p align="center">
-  <img src="docs/chessmemo-showcase.gif" width="100%" alt="Animated ChessMemo game review with a moving piece, engine evaluation, move rating, and coach">
-</p>
+ChessMemo is a Flutter chess companion for reviewing PGN games with on-device
+Stockfish analysis, coach commentary, and puzzle training.
 
-<p align="center">
-  <strong>Your games stay yours.</strong> Analyze chess PGNs locally with Stockfish, explore every move, and learn with a coach that fits your style.
-</p>
+## Requirements
 
-## What you get
+- Flutter 3.41 or newer (Dart 3.11 or newer)
+- Android Studio and an Android SDK for Android builds
+- An Android or iOS device for on-device Stockfish analysis
 
-- On-device analysis, move ratings, best-move suggestions, and an interactive review board.
-- Seven distinctive coaches, each with a voice preview.
-- PGN import, multiple board and piece themes, and game-mode recognition.
-- Private by design: no account, cloud upload, or Chess.com connection.
+## Run
 
-## Run it
-
-Requires Flutter 3.29+ and Dart 3.7+.
-
-```bash
+```powershell
 flutter pub get
+flutter analyze
+flutter test
 flutter run
 ```
 
-Android and iOS are supported; iOS builds require macOS and Xcode. The bundled Stockfish engine does not currently support web or desktop.
+To select a connected Android device explicitly:
 
-## Import a game
+```powershell
+flutter devices
+flutter run -d <device-id>
+```
 
-Export a standard-chess PGN from Chess.com or another site, then paste it into ChessMemo. Analysis runs on your device. Move labels are ChessMemo estimates—not Chess.com's proprietary ratings.
+## Main features
 
-## Built with
+- PGN import and move-by-move game review
+- Stockfish analysis on Android and iOS
+- Game summaries, evaluation graphs, and coach commentary
+- Puzzle stages with local progress storage
+- Local coach audio, board themes, and piece sets
 
-Flutter · Dart · [dartchess](https://pub.dev/packages/dartchess) · [multistockfish](https://pub.dev/packages/multistockfish)
-
-See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for license information.
+Puzzle data is bundled in `assets/puzzles/starter_pack.json`. User preferences
+and puzzle progress are stored locally on the device.

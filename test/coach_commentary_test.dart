@@ -148,13 +148,13 @@ void main() {
   });
 
   test('best-move advice explains a forcing move without dumping the PV', () {
-    final checkingMove = MoveAnalysis(
+    const checkingMove = MoveAnalysis(
       move: move,
       quality: MoveQuality.mistake,
       centipawnLoss: 75,
       bestMove: 'h8h7',
       bestMoveSan: 'Qh7#',
-      bestLineSan: const ['Qh7#', 'Kxh7'],
+      bestLineSan: ['Qh7#', 'Kxh7'],
       before: before,
       after: after,
       accuracyEstimate: 60,
@@ -167,10 +167,10 @@ void main() {
   });
 
   test('coach summaries focus on the largest swing in their own voice', () {
-    final report = AnalysisReport(
+    const report = AnalysisReport(
       game: game,
-      evaluations: const [before, after],
-      moveAnalyses: const [analysis],
+      evaluations: [before, after],
+      moveAnalyses: [analysis],
       analysisTime: Duration.zero,
     );
     final summaries =
@@ -199,10 +199,10 @@ void main() {
       after: before,
       accuracyEstimate: 100,
     );
-    final report = AnalysisReport(
+    const report = AnalysisReport(
       game: game,
-      evaluations: const [before, before],
-      moveAnalyses: const [steadyMove],
+      evaluations: [before, before],
+      moveAnalyses: [steadyMove],
       analysisTime: Duration.zero,
     );
     final summaries =

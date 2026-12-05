@@ -52,9 +52,10 @@ class _ReviewMoveTimelineState extends State<ReviewMoveTimeline> {
         leading += _itemWidth(index);
       }
       final selectedWidth = _itemWidth(widget.selectedPly);
-      final target = (leading + selectedWidth / 2 - position.viewportDimension / 2)
-          .clamp(0.0, position.maxScrollExtent)
-          .toDouble();
+      final target =
+          (leading + selectedWidth / 2 - position.viewportDimension / 2)
+              .clamp(0.0, position.maxScrollExtent)
+              .toDouble();
       _controller.animateTo(
         target,
         duration: const Duration(milliseconds: 230),
@@ -72,8 +73,8 @@ class _ReviewMoveTimelineState extends State<ReviewMoveTimeline> {
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    final iconWidth = index == 0 ? 0.0 : 18.0;
-    return math.max(48, painter.width + iconWidth + 17).toDouble() + 13;
+    final iconWidth = index == 0 ? 0.0 : 20.0;
+    return math.max(53, painter.width + iconWidth + 18).toDouble();
   }
 
   String _label(int index) {
@@ -120,7 +121,9 @@ class _ReviewMoveTimelineState extends State<ReviewMoveTimeline> {
                           borderRadius: BorderRadius.circular(7),
                           border: Border(
                             bottom: BorderSide(
-                              color: selected ? Colors.white : Colors.transparent,
+                              color: selected
+                                  ? Colors.white
+                                  : Colors.transparent,
                               width: 2.2,
                             ),
                           ),
@@ -133,7 +136,8 @@ class _ReviewMoveTimelineState extends State<ReviewMoveTimeline> {
                                 analysis.quality.assetPath,
                                 width: 16,
                                 height: 16,
-                                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                                errorBuilder: (_, _, _) =>
+                                    const SizedBox.shrink(),
                               ),
                               const SizedBox(width: 4),
                             ],

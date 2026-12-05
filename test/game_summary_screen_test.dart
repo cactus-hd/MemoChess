@@ -90,6 +90,7 @@ void main() {
       260,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.pumpAndSettle();
     expect(find.text('Players'), findsOneWidget);
     expect(find.text('Accuracy'), findsOneWidget);
     expect(find.text('White player'), findsOneWidget);
@@ -100,6 +101,7 @@ void main() {
       300,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.pumpAndSettle();
     expect(find.text('Move ratings'), findsOneWidget);
     expect(tester.takeException(), isNull);
 

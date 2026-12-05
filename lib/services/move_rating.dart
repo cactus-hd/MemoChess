@@ -60,7 +60,7 @@ class LichessExpectedScoreProxy implements ExpectedPointsEstimator {
       );
     }
     if (isTerminalDraw) {
-      return ExpectedPointsResult(
+      return const ExpectedPointsResult(
         expectedPoints: 0.5,
         modelId: modelId,
         isRatingAware: false,

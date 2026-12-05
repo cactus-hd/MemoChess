@@ -632,7 +632,7 @@ class _PuzzleHomeScreenState extends State<PuzzleHomeScreen> {
                 child: isCompleted
                     ? const Icon(Icons.check_rounded, color: AppColors.accent, size: 20)
                     : Text(
-                        '${stage.id.toString().padLeft(2, '0')}',
+                        stage.id.toString().padLeft(2, '0'),
                         style: TextStyle(
                           color: isCurrent ? AppColors.accent : AppColors.text,
                           fontSize: 12,
@@ -769,7 +769,7 @@ class _StagePreviewSheet extends StatelessWidget {
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Text(
-                '${stage.id.toString().padLeft(2, '0')}',
+                stage.id.toString().padLeft(2, '0'),
                 style: const TextStyle(color: AppColors.accent, fontSize: 17, fontWeight: FontWeight.w900),
               ),
             ),

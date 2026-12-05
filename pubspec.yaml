@@ -1,19 +1,25 @@
 name: chessmemo
-description: Offline chess game analysis powered by Stockfish and Lichess Dart packages.
-publish_to: 'none'
+description: On-device chess game review, coach commentary, and puzzle training.
+publish_to: none
 version: 1.0.0+1
-
 environment:
-  sdk: '>=3.7.0 <4.0.0'
-  flutter: '>=3.29.0'
+  sdk: '>=3.11.0 <4.0.0'
 
 dependencies:
   flutter:
     sdk: flutter
+  cupertino_icons: ^1.0.8
+  audioplayers: ^6.8.1
   dartchess: ^0.15.0
   multistockfish: ^0.7.1
-  shared_preferences: ^2.5.3
-  audioplayers: ^6.8.1
+  shared_preferences: ^2.5.6
+  archive: ^4.7.1
+  image_picker: ^1.2.4
+  file_picker: ^13.4.1
+  path_provider: ^2.1.5
+  video_player: ^2.10.1
+  share_plus: ^13.3.1
+  ffmpeg_kit_flutter_new_full: ^3.0.0
 
 dev_dependencies:
   flutter_test:
@@ -24,17 +30,20 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
+    - assets/boards/
     - assets/coach/
     - assets/coach/voices/
     - assets/coach/voices/gothamchess/
     - assets/coach/voices/gugu gulab/
     - assets/coach/voices/ms.wilson/
     - assets/coach/voices/nilla/
-    - assets/boards/
-    - assets/sounds/
-    - assets/pieces/classic/
-    - assets/pieces/8qetl/
-    - assets/pieces/main/
-    - assets/move_ratings/
     - assets/game_modes/
+    - assets/move_ratings/
+    - assets/pieces/8qetl/
+    - assets/pieces/classic/
+    - assets/pieces/main/
     - assets/puzzles/
+    - assets/sounds/
+    - assets/images/logo.png
+    - assets/images/grain.jpg
+    - assets/images/samples/
